@@ -12,7 +12,9 @@ use Medzuch\DhlExpress\Dto\Shipment\Content;
 use Medzuch\DhlExpress\Dto\Shipment\CreateShipmentRequest;
 use Medzuch\DhlExpress\Dto\Shipment\CustomerDetails;
 use Medzuch\DhlExpress\Dto\Shipment\DangerousGoods;
+use Medzuch\DhlExpress\Dto\Shipment\DocumentEncryption;
 use Medzuch\DhlExpress\Dto\Shipment\DocumentImage;
+use Medzuch\DhlExpress\Dto\Shipment\EncryptedDocumentImage;
 use Medzuch\DhlExpress\Dto\Shipment\EstimatedDeliveryDateRequest;
 use Medzuch\DhlExpress\Dto\Shipment\ExportDeclaration;
 use Medzuch\DhlExpress\Dto\Shipment\Identifier;
@@ -68,6 +70,8 @@ use Medzuch\DhlExpress\Exception\InvalidRequestException;
  *   cannot be distinguished from mainland Spain.
  * - Line-item price×quantity sum across all export declarations must equal
  *   `declaredValue` within ±0.01 when both are provided.
+ * - Encrypted (PII) document images: at most 10, and present exactly when
+ *   `encryption` parameters are set.
  */
 final class CreateShipmentBuilder
 {
@@ -106,6 +110,9 @@ final class CreateShipmentBuilder
         // French outermost regions (own ISO codes, part of EU customs territory)
         'GP', 'MQ', 'GF', 'RE', 'YT',
     ];
+
+    /** Schema maximum of `encryptedDocumentImages`. */
+    private const MAX_ENCRYPTED_DOCUMENT_IMAGES = 10;
 
     /** Schema maximum of `content.exportDeclarations` (DHL's account default is 5). */
     private const MAX_EXPORT_DECLARATIONS = 100;
@@ -150,6 +157,9 @@ final class CreateShipmentBuilder
     private array $shipmentIdentifiers = [];
     /** @var list<DocumentImage> */
     private array $documentImages = [];
+    /** @var list<EncryptedDocumentImage> */
+    private array $encryptedDocumentImages = [];
+    private ?DocumentEncryption $documentEncryption = null;
     private ?OnDemandDelivery $onDemandDelivery = null;
     private ?bool $requestOndemandDeliveryURL = null;
     /** @var list<ShipmentNotification> */
@@ -389,6 +399,28 @@ final class CreateShipmentBuilder
     public function withDocumentImage(DocumentImage $image): self
     {
         $this->documentImages[] = $image;
+
+        return $this;
+    }
+
+    /**
+     * Append an encrypted (PII) document image. Requires
+     * {@see self::withDocumentEncryption()} on the same shipment.
+     */
+    public function withEncryptedDocumentImage(EncryptedDocumentImage $image): self
+    {
+        $this->encryptedDocumentImages[] = $image;
+
+        return $this;
+    }
+
+    /**
+     * Set the `encryption` parameters DHL needs to decrypt the encrypted
+     * document images added with {@see self::withEncryptedDocumentImage()}.
+     */
+    public function withDocumentEncryption(DocumentEncryption $encryption): self
+    {
+        $this->documentEncryption = $encryption;
 
         return $this;
     }
@@ -673,6 +705,31 @@ final class CreateShipmentBuilder
             ];
         }
 
+        // Encrypted (PII) document images: schema limit, and they travel
+        // together with the encryption parameters.
+        if (count($this->encryptedDocumentImages) > self::MAX_ENCRYPTED_DOCUMENT_IMAGES) {
+            $errors[] = [
+                'field' => 'encryptedDocumentImages',
+                'message' => sprintf(
+                    'at most %d encrypted document images are allowed; got %d',
+                    self::MAX_ENCRYPTED_DOCUMENT_IMAGES,
+                    count($this->encryptedDocumentImages),
+                ),
+            ];
+        }
+        if ($this->encryptedDocumentImages !== [] && $this->documentEncryption === null) {
+            $errors[] = [
+                'field' => 'encryption',
+                'message' => 'encryption is required when encryptedDocumentImages are present',
+            ];
+        }
+        if ($this->documentEncryption !== null && $this->encryptedDocumentImages === []) {
+            $errors[] = [
+                'field' => 'encryptedDocumentImages',
+                'message' => 'encryptedDocumentImages must contain at least one image when encryption is set',
+            ];
+        }
+
         // Line-item sum reconciliation: sum of (price × quantity) across all
         // declarations must equal declaredValue within ±0.01 when both are provided.
         if ($exportDeclarations !== [] && $this->declaredValue !== null) {
@@ -798,6 +855,8 @@ final class CreateShipmentBuilder
             estimatedDeliveryDate: $this->estimatedDeliveryDate,
             getAdditionalInformation: $this->additionalInformation,
             parentShipment: $this->parentShipment,
+            encryptedDocumentImages: $this->encryptedDocumentImages,
+            encryption: $this->documentEncryption,
         );
     }
 

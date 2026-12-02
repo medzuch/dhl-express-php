@@ -10,7 +10,9 @@ use Medzuch\DhlExpress\Api\ShipmentApi;
 use Medzuch\DhlExpress\Auth\Credentials;
 use Medzuch\DhlExpress\ClientConfig;
 use Medzuch\DhlExpress\Dto\Common\Account;
+use Medzuch\DhlExpress\Dto\Shipment\DocumentEncryption;
 use Medzuch\DhlExpress\Dto\Shipment\DocumentImage;
+use Medzuch\DhlExpress\Dto\Shipment\EncryptedDocumentImage;
 use Medzuch\DhlExpress\Dto\Shipment\ExportDeclaration;
 use Medzuch\DhlExpress\Dto\Shipment\ExportInvoice;
 use Medzuch\DhlExpress\Dto\Shipment\ExportLineItem;
@@ -22,9 +24,11 @@ use Medzuch\DhlExpress\Dto\Shipment\UploadImageRequest;
 use Medzuch\DhlExpress\Dto\Shipment\UploadInvoiceDataRequest;
 use Medzuch\DhlExpress\Enum\AccountTypeCode;
 use Medzuch\DhlExpress\Enum\ApiEnvironment;
+use Medzuch\DhlExpress\Enum\CustomerRoleType;
 use Medzuch\DhlExpress\Enum\DocumentFunction;
 use Medzuch\DhlExpress\Enum\DocumentImageFormat;
 use Medzuch\DhlExpress\Enum\DocumentImageTypeCode;
+use Medzuch\DhlExpress\Enum\EncryptedDocumentImageTypeCode;
 use Medzuch\DhlExpress\Enum\GetImageDocumentTypeCode;
 use Medzuch\DhlExpress\Enum\GetImageEncodingFormat;
 use Medzuch\DhlExpress\Enum\Incoterm;
@@ -32,15 +36,18 @@ use Medzuch\DhlExpress\Enum\InvoiceFunction;
 use Medzuch\DhlExpress\Enum\LineItemQuantityUnit;
 use Medzuch\DhlExpress\Enum\UnitSystem;
 use Medzuch\DhlExpress\Exception\DhlErrorMapper;
+use Medzuch\DhlExpress\Exception\DhlValidationException;
 use Medzuch\DhlExpress\Http\HttpTransport;
 use Medzuch\DhlExpress\Http\MessageReferenceGenerator;
 use Medzuch\DhlExpress\Http\RequestBuilder;
 use Medzuch\DhlExpress\Http\ResponseParser;
 use Medzuch\DhlExpress\ValueObject\AccountNumber;
+use Medzuch\DhlExpress\ValueObject\CountryCode;
 use Medzuch\DhlExpress\ValueObject\MessageReference;
 use Medzuch\DhlExpress\ValueObject\TrackingNumber;
 use Medzuch\DhlExpress\ValueObject\YearMonth;
 use Nyholm\Psr7\Factory\Psr17Factory;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\RequestInterface;
 
@@ -99,6 +106,118 @@ final class ShipmentApiUploadGetTest extends TestCase
         self::assertSame('2026-05-20', $body['originalPlannedShippingDate']);
         self::assertSame('N', $body['productCode']);
         self::assertSame('COO', $body['documentImages'][0]['typeCode']);
+    }
+
+    public function testUploadImageSendsEncryptedOnlyPayload(): void
+    {
+        $factory = new Psr17Factory();
+        $mockClient = new MockClient();
+        $mockClient->addResponse($factory->createResponse(200)->withBody($factory->createStream('{}')));
+
+        $this->makeApi($mockClient, $factory)->uploadImage(new TrackingNumber('AWB123'), new UploadImageRequest(
+            originalPlannedShippingDate: new DateTimeImmutable('2026-05-20'),
+            accounts: [new Account(AccountTypeCode::Shipper, new AccountNumber('987654321'))],
+            productCode: 'P',
+            encryptedDocumentImages: [$this->makeEncryptedImage()],
+            encryption: new DocumentEncryption(symmetricKey: 'c3ltbWV0cmlj', keyId: 'a73689aa-90a7-4af7-8585-f842b68e87e3'),
+        ));
+
+        $body = $this->sentJsonBody($mockClient);
+        self::assertArrayNotHasKey('documentImages', $body);
+        self::assertSame([[
+            'typeCode' => 'PAS',
+            'imageFormat' => 'PDF',
+            'initializationVector' => 'aXY=',
+            'content' => 'Y2lwaGVydGV4dA==',
+            'customerRoleType' => 'receiver',
+            'countryCode' => 'DE',
+        ]], $body['encryptedDocumentImages']);
+        self::assertSame([
+            'algorithm' => 'aes-256-cbc',
+            'symmetricKey' => 'c3ltbWV0cmlj',
+            'keyId' => 'a73689aa-90a7-4af7-8585-f842b68e87e3',
+        ], $body['encryption']);
+    }
+
+    public function testUploadImageSendsPlainAndEncryptedImagesTogether(): void
+    {
+        $factory = new Psr17Factory();
+        $mockClient = new MockClient();
+        $mockClient->addResponse($factory->createResponse(200)->withBody($factory->createStream('{}')));
+
+        $this->makeApi($mockClient, $factory)->uploadImage(new TrackingNumber('AWB123'), new UploadImageRequest(
+            originalPlannedShippingDate: new DateTimeImmutable('2026-05-20'),
+            accounts: [new Account(AccountTypeCode::Shipper, new AccountNumber('987654321'))],
+            productCode: 'P',
+            documentImages: [
+                new DocumentImage(content: 'cGRm', typeCode: DocumentImageTypeCode::INV, imageFormat: DocumentImageFormat::PDF),
+            ],
+            encryptedDocumentImages: [$this->makeEncryptedImage()],
+            encryption: new DocumentEncryption(symmetricKey: 'c3ltbWV0cmlj', keyId: 'key-1'),
+        ));
+
+        $body = $this->sentJsonBody($mockClient);
+        self::assertSame([['content' => 'cGRm', 'typeCode' => 'INV', 'imageFormat' => 'PDF']], $body['documentImages']);
+        self::assertIsArray($body['encryptedDocumentImages']);
+        self::assertCount(1, $body['encryptedDocumentImages']);
+        self::assertIsArray($body['encryption']);
+        self::assertSame('key-1', $body['encryption']['keyId']);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function piiRejections(): iterable
+    {
+        yield 'account not onboarded' => [
+            '7172',
+            '7172: Upload PII document image is not allowed for your username. Please contact your DHL Express representative',
+        ];
+        yield 'content too large' => [
+            '7180',
+            '7180: Encrypted document image data #/encryptedDocumentImages/0/content cannot exceed 10 MB. Please check the Document image size and retry.',
+        ];
+    }
+
+    #[DataProvider('piiRejections')]
+    public function testPiiRejectionExposesTheDhlErrorCode(string $code, string $detail): void
+    {
+        $factory = new Psr17Factory();
+        $mockClient = new MockClient();
+        // DHL's real error shape: `status` repeats the HTTP status, the code prefixes `detail`.
+        $mockClient->addResponse($factory->createResponse(422)->withBody($factory->createStream(json_encode([
+            'instance' => '/expressapi/shipments/AWB123/upload-image',
+            'detail' => $detail,
+            'title' => 'Unprocessable Entity',
+            'message' => 'Unprocessable Entity',
+            'status' => '422',
+        ], JSON_THROW_ON_ERROR))));
+
+        try {
+            $this->makeApi($mockClient, $factory)->uploadImage(new TrackingNumber('AWB123'), $this->makeEncryptedUpload());
+            self::fail('Expected DhlValidationException');
+        } catch (DhlValidationException $e) {
+            self::assertSame($code, $e->dhlErrorCode);
+            self::assertSame(422, $e->httpStatus);
+        }
+    }
+
+    public function testTwelveMegabyteEncryptedImageIsSentWithoutAClientSideLimit(): void
+    {
+        $factory = new Psr17Factory();
+        $mockClient = new MockClient();
+        $mockClient->addResponse($factory->createResponse(200)->withBody($factory->createStream('{}')));
+        $content = str_repeat('A', 12 * 1024 * 1024);
+
+        $this->makeApi($mockClient, $factory)->uploadImage(
+            new TrackingNumber('AWB123'),
+            $this->makeEncryptedUpload($content),
+        );
+
+        $body = $this->sentJsonBody($mockClient);
+        self::assertIsArray($body['encryptedDocumentImages']);
+        self::assertIsArray($body['encryptedDocumentImages'][0]);
+        self::assertSame($content, $body['encryptedDocumentImages'][0]['content']);
     }
 
     public function testUploadInvoiceDataSendsPatchRequestToCorrectEndpoint(): void
@@ -266,6 +385,43 @@ final class ShipmentApiUploadGetTest extends TestCase
             currency: 'EUR',
             unitOfMeasurement: UnitSystem::Metric,
         );
+    }
+
+    private function makeEncryptedUpload(string $content = 'Y2lwaGVydGV4dA=='): UploadImageRequest
+    {
+        return new UploadImageRequest(
+            originalPlannedShippingDate: new DateTimeImmutable('2026-05-20'),
+            accounts: [new Account(AccountTypeCode::Shipper, new AccountNumber('987654321'))],
+            productCode: 'P',
+            encryptedDocumentImages: [$this->makeEncryptedImage($content)],
+            encryption: new DocumentEncryption(symmetricKey: 'c3ltbWV0cmlj', keyId: 'key-1'),
+        );
+    }
+
+    private function makeEncryptedImage(string $content = 'Y2lwaGVydGV4dA=='): EncryptedDocumentImage
+    {
+        return new EncryptedDocumentImage(
+            content: $content,
+            initializationVector: 'aXY=',
+            typeCode: EncryptedDocumentImageTypeCode::PAS,
+            imageFormat: DocumentImageFormat::PDF,
+            customerRoleType: CustomerRoleType::Receiver,
+            countryCode: new CountryCode('DE'),
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function sentJsonBody(MockClient $mockClient): array
+    {
+        $sent = $mockClient->getLastRequest();
+        self::assertInstanceOf(RequestInterface::class, $sent);
+        $body = json_decode((string) $sent->getBody(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($body);
+
+        /** @var array<string, mixed> $body */
+        return $body;
     }
 
     private function makeApi(MockClient $mockClient, Psr17Factory $factory): ShipmentApi

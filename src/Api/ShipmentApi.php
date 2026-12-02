@@ -97,7 +97,8 @@ final readonly class ShipmentApi
     }
 
     /**
-     * Upload Paperless Trade (PLT) document images to an existing shipment.
+     * Upload Paperless Trade (PLT) document images, encrypted (PII)
+     * identity document images, or both, to an existing shipment.
      *
      * `PATCH /shipments/{shipmentTrackingNumber}/upload-image`
      *

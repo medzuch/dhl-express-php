@@ -13,6 +13,12 @@ namespace Medzuch\DhlExpress\Exception;
  * branch on it. The DHL error response shape is documented in
  * `dpdhl-express-api-3.4.0_9.yaml::supermodelIoLogisticsExpressErrorResponse`.
  *
+ * In practice DHL's `status` field repeats the HTTP status, and the DHL
+ * code is a prefix on `detail` (e.g. `"detail": "8009: The Shipper
+ * Account is invalid. ..."`, `"status": "400"`). The code is therefore
+ * taken from a leading `<digits>: ` on `detail`, falling back to
+ * `status` when there is none (e.g. "Multiple problems found").
+ *
  * @phpstan-type ResponseBody array<string, mixed>
  */
 final class DhlErrorMapper
@@ -73,6 +79,11 @@ final class DhlErrorMapper
      */
     private function extractDhlErrorCode(array $body): ?string
     {
+        $detail = $body['detail'] ?? null;
+        if (is_string($detail) && preg_match('/^(\d+):\s/', $detail, $matches) === 1) {
+            return $matches[1];
+        }
+
         $status = $body['status'] ?? null;
 
         return is_string($status) ? $status : null;

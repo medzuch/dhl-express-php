@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Medzuch\DhlExpress\Dto\Shipment;
 
 use DateTimeImmutable;
+use InvalidArgumentException;
 use Medzuch\DhlExpress\Dto\Common\Account;
 
 /**
@@ -28,6 +29,10 @@ use Medzuch\DhlExpress\Dto\Common\Account;
  * shipment-level and package-level reference items share the same
  * `{value, typeCode}` shape (spec schema
  * `supermodelIoLogisticsExpressReference`).
+ *
+ * Encrypted (PII) document images and their `encryption` parameters
+ * travel together: the constructor rejects one without the other. The
+ * builder additionally enforces the 10-image limit.
  */
 final readonly class CreateShipmentRequest
 {
@@ -40,6 +45,9 @@ final readonly class CreateShipmentRequest
      * @param list<ShipmentNotification>          $shipmentNotification       max 5 per spec
      * @param list<PrepaidCharge>                 $prepaidCharges             max 1 per spec
      * @param list<AdditionalInformationRequest>  $getAdditionalInformation   max 5 per spec
+     * @param list<EncryptedDocumentImage>        $encryptedDocumentImages    max 10 per spec
+     *
+     * @throws InvalidArgumentException when encrypted images and encryption parameters are not both present or both absent
      */
     public function __construct(
         public DateTimeImmutable $plannedShippingDateAndTime,
@@ -63,7 +71,15 @@ final readonly class CreateShipmentRequest
         public ?EstimatedDeliveryDateRequest $estimatedDeliveryDate = null,
         public array $getAdditionalInformation = [],
         public ?ParentShipment $parentShipment = null,
+        public array $encryptedDocumentImages = [],
+        public ?DocumentEncryption $encryption = null,
     ) {
+        if ($encryptedDocumentImages !== [] && $encryption === null) {
+            throw new InvalidArgumentException('encryption is required when encryptedDocumentImages are present.');
+        }
+        if ($encryption !== null && $encryptedDocumentImages === []) {
+            throw new InvalidArgumentException('encryptedDocumentImages must contain at least one image when encryption is set.');
+        }
     }
 
     /**
@@ -150,6 +166,13 @@ final readonly class CreateShipmentRequest
         }
         if ($this->parentShipment !== null) {
             $payload['parentShipment'] = $this->parentShipment->toArray();
+        }
+        if ($this->encryptedDocumentImages !== [] && $this->encryption !== null) {
+            $payload['encryptedDocumentImages'] = array_map(
+                static fn (EncryptedDocumentImage $image): array => $image->toArray(),
+                $this->encryptedDocumentImages,
+            );
+            $payload['encryption'] = $this->encryption->toArray();
         }
 
         return $payload;

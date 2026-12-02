@@ -19,6 +19,7 @@ Responses now expose the 3.4.0 fields the library used to drop, including data i
 - **Products:** `Product` gains `weight`, `breakdown` (`ProductBreakdown`), `pickupCapabilities`, `deliveryCapabilities` and both service rule groups. `ProductsResponse` gains the root `warnings` list. Hydration moved to `ProductsResponseHydrator`.
 - **Service points:** `ServicePoint` gains `capabilities`, `contactDetails`, `shipmentLimitations`, `pieceLimitations`, `chargeCode`, holiday open and closed periods, `timeZone`, `workWeekStart`, `locatedAt` and `capacityStatus`. Marketing fields (`promotion`, `partner`, `translations`, map settings) are deliberately not modelled.
 - Shared response DTOs `Dto\Common\ServiceArea`, `Dimensions` and `Measurement`.
+- **Encrypted (PII) document images** for onboarded accounts, with Create Shipment (`CreateShipmentBuilder::withEncryptedDocumentImage()`, `withDocumentEncryption()`) and Upload Image (`UploadImageRequest::$encryptedDocumentImages`, `$encryption`). New DTOs `EncryptedDocumentImage` and `DocumentEncryption`, and enums `EncryptedDocumentImageTypeCode`, `CustomerRoleType` and `EncryptionAlgorithm`. The library carries ciphertext you produce; it never encrypts, and it keeps the content, IV and key out of exception messages and stack traces. At most 10 encrypted images per request, and they are rejected before sending without `encryption` (or `encryption` without them). The README has a troubleshooting table for DHL errors 7171–7181.
 - `DhlApiException::$invocationId`: the `Invocation-Id` response header of a failed call, including a 2xx response with a malformed body (`null` when absent), which DHL support asks for. `DhlErrorMapper::map()` takes it as a new optional argument.
 
 ### Changed
@@ -29,6 +30,8 @@ Responses now expose the 3.4.0 fields the library used to drop, including data i
 - **BREAKING** `BreakdownDetail::$priceBreakdown` is `list<PriceBreakdownDetail>` instead of `list<array<string, mixed>>`.
 - **BREAKING** `Product::$networkTypeCode` is `?RateNetworkTypeCode` instead of `string`, with DHL's string in the new `Product::$rawNetworkTypeCode` (the `QuotedProduct` pattern). The new parameter follows `networkTypeCode`, so code that constructs `Product` positionally must add it.
 - **BREAKING** `LandedCost\LineItem` takes `goodsCharacteristics` as `list<GoodsCharacteristic>` and `additionalQuantityDefinitions` as `list<AdditionalQuantityDefinition>` instead of raw arrays. Both validate the 3.4.0 field lengths (`InvalidArgumentException`).
+- **BREAKING** `DhlApiException::$dhlErrorCode` carries DHL's error code (e.g. `8009`, `7172`), taken from the `NNNN: ` prefix DHL puts on the error `detail`. It used to carry the body's `status`, which DHL fills with the HTTP status (`"400"`, `"422"`). Responses without a code prefix still fall back to `status`.
+- `UploadImageRequest::$documentImages` defaults to `[]`, so an upload can carry only encrypted images. A request with no images of either kind now throws `InvalidArgumentException` instead of being sent.
 - The Composer dist no longer ships `composer.lock`, `.gitattributes` or `.gitignore`.
 
 ### Migrating from 0.4.x
@@ -38,6 +41,7 @@ Responses now expose the 3.4.0 fields the library used to drop, including data i
 - **`QuotedProduct::$rawItems`:** read `$product->items` instead; `$item['number']` becomes `$item->number` and `$item['breakdown']` becomes `$item->breakdown` (a `list<BreakdownDetail>`).
 - **`BreakdownDetail::$priceBreakdown`:** `$row['rate']` becomes `$row->rate`; likewise `priceType`, `typeCode`, `price` and `basePrice`.
 - **`Product::$networkTypeCode`:** compare with the enum (`=== RateNetworkTypeCode::TD`), or read `$product->rawNetworkTypeCode` where you need the string.
+- **`DhlApiException::$dhlErrorCode`:** if you compared it to `'400'` or `'422'`, compare `$e->httpStatus` (an `int`) instead. Code that matched DHL codes inside `$e->dhlMessage` can compare `$e->dhlErrorCode` directly.
 - **`LandedCost\LineItem`:** pass `[new GoodsCharacteristic(typeCode: 'IMPORTER', value: 'Registered')]` instead of `[['typeCode' => 'IMPORTER', 'value' => 'Registered']]`, and `[new AdditionalQuantityDefinition(typeCode: 'DPR', amount: 2)]` instead of `[['typeCode' => 'DPR', 'amount' => 2]]`.
 
 ---

@@ -188,6 +188,51 @@ final class DhlErrorMapperTest extends TestCase
         self::assertStringContainsString('required key [countryCode] not found', $exception->getMessage());
     }
 
+    public function testTakesTheDhlErrorCodeFromTheDetailPrefix(): void
+    {
+        // Real sandbox body: `status` repeats the HTTP status, DHL's code prefixes `detail`.
+        $body = [
+            'instance' => '/expressapi/shipments?validateDataOnly=true',
+            'detail' => '8009: The Shipper Account is invalid. Account is not IMP enabled.',
+            'title' => 'Bad request',
+            'message' => 'Bad request',
+            'status' => '400',
+        ];
+
+        $exception = (new DhlErrorMapper())->map(400, $body);
+
+        self::assertInstanceOf(DhlValidationException::class, $exception);
+        self::assertSame('8009', $exception->dhlErrorCode);
+        self::assertSame(400, $exception->httpStatus);
+        self::assertSame($body['detail'], $exception->dhlMessage);
+    }
+
+    public function testDetailPrefixWinsEvenWithoutAStatus(): void
+    {
+        $exception = (new DhlErrorMapper())->map(422, ['detail' => '7172: Upload PII document image is not allowed for your username.']);
+
+        self::assertSame('7172', $exception->dhlErrorCode);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function detailsWithoutACodePrefix(): iterable
+    {
+        yield 'multiple problems' => ['Multiple problems found, see Additional Details'];
+        yield 'time without a space after the colon' => ['12:30 cutoff passed'];
+        yield 'number without a colon' => ['2 problems found'];
+        yield 'code later in the text' => ['Error 8009: account invalid'];
+    }
+
+    #[DataProvider('detailsWithoutACodePrefix')]
+    public function testFallsBackToStatusWhenTheDetailHasNoCodePrefix(string $detail): void
+    {
+        $exception = (new DhlErrorMapper())->map(422, ['detail' => $detail, 'status' => '422']);
+
+        self::assertSame('422', $exception->dhlErrorCode);
+    }
+
     public function testIgnoresNonStringStatusInBody(): void
     {
         $mapper = new DhlErrorMapper();

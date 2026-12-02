@@ -8,13 +8,18 @@ use DateTimeImmutable;
 use Medzuch\DhlExpress\Builder\CreateShipmentBuilder;
 use Medzuch\DhlExpress\Dto\Common\Account;
 use Medzuch\DhlExpress\Dto\Shipment\ContactAddress;
+use Medzuch\DhlExpress\Dto\Shipment\DocumentEncryption;
+use Medzuch\DhlExpress\Dto\Shipment\EncryptedDocumentImage;
 use Medzuch\DhlExpress\Dto\Shipment\ImageOption;
 use Medzuch\DhlExpress\Dto\Shipment\OutputImageProperties;
 use Medzuch\DhlExpress\Dto\Shipment\Package;
 use Medzuch\DhlExpress\Dto\Shipment\Pickup;
 use Medzuch\DhlExpress\Dto\Shipment\ValueAddedService;
 use Medzuch\DhlExpress\Enum\AccountTypeCode;
+use Medzuch\DhlExpress\Enum\CustomerRoleType;
 use Medzuch\DhlExpress\Enum\DimensionUnit;
+use Medzuch\DhlExpress\Enum\DocumentImageFormat;
+use Medzuch\DhlExpress\Enum\EncryptedDocumentImageTypeCode;
 use Medzuch\DhlExpress\Enum\Incoterm;
 use Medzuch\DhlExpress\Enum\LabelEncodingFormat;
 use Medzuch\DhlExpress\Enum\UnitSystem;
@@ -26,6 +31,7 @@ use Medzuch\DhlExpress\ValueObject\Dimensions;
 use Medzuch\DhlExpress\ValueObject\PhoneNumber;
 use Medzuch\DhlExpress\ValueObject\PostalCode;
 use Medzuch\DhlExpress\ValueObject\Weight;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class CreateShipmentBuilderTest extends TestCase
@@ -250,6 +256,97 @@ final class CreateShipmentBuilderTest extends TestCase
         self::assertArrayHasKey('content', $payload);
         self::assertSame(['isRequested' => false], $payload['pickup']);
         self::assertSame('N', $payload['productCode']);
+    }
+
+    /**
+     * @return iterable<string, array{int}>
+     */
+    public static function allowedEncryptedImageCounts(): iterable
+    {
+        yield 'one image' => [1];
+        yield 'ten images' => [10];
+    }
+
+    #[DataProvider('allowedEncryptedImageCounts')]
+    public function testBuildsWithUpToTenEncryptedImages(int $count): void
+    {
+        $builder = $this->minimalDomesticBuilder()
+            ->withDocumentEncryption(new DocumentEncryption(symmetricKey: 'c3ltbWV0cmlj', keyId: 'key-1'));
+        for ($i = 0; $i < $count; ++$i) {
+            $builder->withEncryptedDocumentImage($this->encryptedImage());
+        }
+
+        $payload = $builder->build()->toArray();
+
+        self::assertIsArray($payload['encryptedDocumentImages']);
+        self::assertCount($count, $payload['encryptedDocumentImages']);
+        self::assertSame(
+            ['algorithm' => 'aes-256-cbc', 'symmetricKey' => 'c3ltbWV0cmlj', 'keyId' => 'key-1'],
+            $payload['encryption'],
+        );
+    }
+
+    public function testRejectsElevenEncryptedImages(): void
+    {
+        $builder = $this->minimalDomesticBuilder()
+            ->withDocumentEncryption(new DocumentEncryption(symmetricKey: 'c3ltbWV0cmlj', keyId: 'key-1'));
+        for ($i = 0; $i < 11; ++$i) {
+            $builder->withEncryptedDocumentImage($this->encryptedImage());
+        }
+
+        self::assertSame(['encryptedDocumentImages'], $this->errorFields($builder));
+    }
+
+    public function testRejectsEncryptedImagesWithoutEncryption(): void
+    {
+        $builder = $this->minimalDomesticBuilder()->withEncryptedDocumentImage($this->encryptedImage());
+
+        self::assertSame(['encryption'], $this->errorFields($builder));
+    }
+
+    public function testRejectsEncryptionWithoutEncryptedImages(): void
+    {
+        $builder = $this->minimalDomesticBuilder()
+            ->withDocumentEncryption(new DocumentEncryption(symmetricKey: 'c3ltbWV0cmlj', keyId: 'key-1'));
+
+        self::assertSame(['encryptedDocumentImages'], $this->errorFields($builder));
+    }
+
+    public function testReportsEncryptedImageErrorsAlongsideOtherErrors(): void
+    {
+        $builder = (new CreateShipmentBuilder())->withEncryptedDocumentImage($this->encryptedImage());
+
+        $fields = $this->errorFields($builder);
+
+        self::assertContains('encryption', $fields);
+        self::assertContains('shipper', $fields);
+        self::assertContains('packages', $fields);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function errorFields(CreateShipmentBuilder $builder): array
+    {
+        try {
+            $builder->build();
+        } catch (InvalidRequestException $exception) {
+            return array_column($exception->errors(), 'field');
+        }
+
+        self::fail('Expected InvalidRequestException');
+    }
+
+    private function encryptedImage(): EncryptedDocumentImage
+    {
+        return new EncryptedDocumentImage(
+            content: 'Y2lwaGVydGV4dA==',
+            initializationVector: 'aXY=',
+            typeCode: EncryptedDocumentImageTypeCode::PAS,
+            imageFormat: DocumentImageFormat::PDF,
+            customerRoleType: CustomerRoleType::Receiver,
+            countryCode: new CountryCode('DE'),
+        );
     }
 
     private function minimalDomesticBuilder(): CreateShipmentBuilder

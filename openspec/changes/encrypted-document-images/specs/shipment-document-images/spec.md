@@ -80,7 +80,7 @@ When DHL rejects a PII upload, the exception SHALL carry DHL's error code (7171â
 - the content does not match the image format (7181)
 
 #### Scenario: Account not onboarded
-- **WHEN** DHL answers an encrypted upload with an error carrying code 7172
+- **WHEN** DHL answers an encrypted upload with an error whose detail begins `7172: `
 - **THEN** the raised exception exposes DHL error code `7172`
 
 ### Requirement: Encrypted content is never logged or echoed
