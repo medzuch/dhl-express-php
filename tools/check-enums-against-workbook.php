@@ -13,13 +13,15 @@ declare(strict_types=1);
  *
  * Exits 0 when every enum matches its sheet (apart from the codes
  * decided by the two-of-three-sources rule, see KEPT_BY_MAJORITY and
- * DROPPED_BY_MAJORITY), 1 when any difference is found.
+ * DROPPED_BY_MAJORITY), 1 when any difference is found. It also fails
+ * when a dropped code is back on its enum or a kept code is gone.
  *
  * Only the workbook is compared. Disagreements with the OpenAPI spec
  * or the reference data guide are recorded by hand in the two lists
- * below, so re-check them against those sources when either changes. Needs only ext-zlib and ext-dom;
- * the xlsx container is read with a minimal built-in zip reader so
- * ext-zip is not required.
+ * below, so re-check them against those sources when either changes.
+ *
+ * Needs only ext-zlib and ext-dom; the xlsx container is read with a
+ * minimal built-in zip reader so ext-zip is not required.
  *
  * Not shipped in the Composer package (`/tools export-ignore`).
  */
@@ -219,10 +221,14 @@ foreach (ENUM_SHEETS as $enum => [$sheet, $column]) {
     $dropped = DROPPED_BY_MAJORITY[$enum] ?? [];
     $missing = array_values(array_diff(array_keys(array_diff_key($expected, $actual)), $dropped));
     $extra = array_values(array_diff(array_keys(array_diff_key($actual, $expected)), $kept));
+    // The exemption lists are decisions, so check them both ways: a dropped
+    // code must stay off the enum and a kept code must stay on it.
+    $readded = array_values(array_intersect($dropped, array_keys($actual)));
+    $removed = array_values(array_diff($kept, array_keys($actual)));
     sort($missing);
     sort($extra);
 
-    if ($missing === [] && $extra === []) {
+    if ($missing === [] && $extra === [] && $readded === [] && $removed === []) {
         $notes = [];
         if ($kept !== []) {
             $notes[] = 'kept by majority: ' . implode(', ', $kept);
@@ -241,6 +247,12 @@ foreach (ENUM_SHEETS as $enum => [$sheet, $column]) {
     }
     if ($extra !== []) {
         printf("    not in workbook   (%d): %s\n", count($extra), implode(' ', $extra));
+    }
+    if ($readded !== []) {
+        printf("    dropped by majority but on enum (%d): %s\n", count($readded), implode(' ', $readded));
+    }
+    if ($removed !== []) {
+        printf("    kept by majority but not on enum (%d): %s\n", count($removed), implode(' ', $removed));
     }
 }
 
