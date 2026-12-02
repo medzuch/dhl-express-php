@@ -472,6 +472,20 @@ In GitHub Actions, the nightly `Integration Tests` workflow needs the same three
 
 The account number is stored as a variable rather than a secret because workflow `if:` conditions can read variables but not secrets — that lets the workflow skip cleanly on forks where credentials aren't configured.
 
+### OpenSpec Workflow
+
+Planned changes are written up with [OpenSpec](https://github.com/Fission-AI/OpenSpec) under `openspec/changes/` (proposal, design, delta specs and a task list per change). The `openspec` CLI is a Node tool that only reads and writes those markdown files, so it runs on the host, not in the PHP container:
+
+```bash
+# Install from outside the repo, so npm leaves no package-lock.json behind
+npm install -g @fission-ai/openspec
+
+openspec list                     # changes and their task progress
+openspec show <change-name>       # one change's proposal and tasks
+```
+
+For Claude Code, the `/opsx:propose`, `/opsx:apply`, `/opsx:archive` (and related) commands and skills are checked in under `.claude/commands/` and `.claude/skills/`; they call the `openspec` CLI, so it must be on your `PATH`. `.claude/settings.local.json` holds personal settings and is git-ignored.
+
 ---
 
 ## License
