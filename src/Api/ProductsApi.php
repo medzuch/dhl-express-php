@@ -5,15 +5,14 @@ declare(strict_types=1);
 namespace Medzuch\DhlExpress\Api;
 
 use DateTimeImmutable;
-use Medzuch\DhlExpress\Dto\Product\Product;
 use Medzuch\DhlExpress\Dto\Product\ProductsResponse;
+use Medzuch\DhlExpress\Dto\Product\ProductsResponseHydrator;
 use Medzuch\DhlExpress\Enum\EstimatedDeliveryDateTypeCode;
 use Medzuch\DhlExpress\Enum\UnitSystem;
 use Medzuch\DhlExpress\Exception\DhlApiException;
 use Medzuch\DhlExpress\Exception\DhlNetworkException;
 use Medzuch\DhlExpress\Http\HttpTransport;
 use Medzuch\DhlExpress\Http\RequestBuilder;
-use Medzuch\DhlExpress\Support\HydrationHelper;
 use Medzuch\DhlExpress\ValueObject\AccountNumber;
 use Medzuch\DhlExpress\ValueObject\CountryCode;
 use Medzuch\DhlExpress\ValueObject\Dimensions;
@@ -33,6 +32,7 @@ final readonly class ProductsApi
     public function __construct(
         private RequestBuilder $requestBuilder,
         private HttpTransport $transport,
+        private ProductsResponseHydrator $hydrator = new ProductsResponseHydrator(),
     ) {
     }
 
@@ -102,37 +102,6 @@ final readonly class ProductsApi
 
         $body = $this->transport->send($request);
 
-        return $this->hydrate($body);
+        return $this->hydrator->hydrate($body);
     }
-
-    /**
-     * @param array<string, mixed> $body
-     */
-    private function hydrate(array $body): ProductsResponse
-    {
-        $rawProducts = $body['products'] ?? null;
-        if (!is_array($rawProducts)) {
-            return new ProductsResponse([]);
-        }
-
-        $products = [];
-        foreach ($rawProducts as $rawProduct) {
-            if (!is_array($rawProduct)) {
-                continue;
-            }
-
-            /** @var array<string, mixed> $rawProduct */
-            $products[] = new Product(
-                productName: HydrationHelper::stringField($rawProduct, 'productName'),
-                productCode: HydrationHelper::stringField($rawProduct, 'productCode'),
-                localProductCode: HydrationHelper::stringField($rawProduct, 'localProductCode'),
-                localProductCountryCode: HydrationHelper::stringField($rawProduct, 'localProductCountryCode'),
-                networkTypeCode: HydrationHelper::stringField($rawProduct, 'networkTypeCode'),
-                isCustomerAgreement: (bool) ($rawProduct['isCustomerAgreement'] ?? false),
-            );
-        }
-
-        return new ProductsResponse($products);
-    }
-
 }

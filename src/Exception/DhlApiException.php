@@ -15,7 +15,9 @@ use Throwable;
  *
  * `dhlErrorCode` and `dhlMessage` are surfaced from the response body
  * when the server provides them; `responseBody` carries the parsed JSON
- * body for diagnostic purposes.
+ * body for diagnostic purposes. `invocationId` is the value of DHL's
+ * `Invocation-Id` response header (`null` when absent); DHL support
+ * asks for it when investigating a failed call.
  *
  * @phpstan-type ResponseBody array<string, mixed>
  */
@@ -31,6 +33,7 @@ class DhlApiException extends DhlException
         public readonly ?string $dhlMessage = null,
         public readonly array $responseBody = [],
         ?Throwable $previous = null,
+        public readonly ?string $invocationId = null,
     ) {
         parent::__construct($message, $httpStatus, $previous);
     }

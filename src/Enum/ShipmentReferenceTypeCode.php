@@ -12,9 +12,10 @@ namespace Medzuch\DhlExpress\Enum;
  * the exact wire code. The 47 codes the 2026-10-25 workbook retired
  * (e.g. `AAO`, `BOL`, `HWB`, `MR1`–`MR6`) are rejected by the live
  * API with error 7021 and are no longer modelled. Responses may still
- * carry them for older shipments; tracking keeps response reference
- * codes as raw strings and never maps them onto this enum, so a
- * retired code cannot break hydration.
+ * carry them for older shipments, so tracking maps response codes with
+ * `tryFrom()` and keeps DHL's string alongside
+ * ({@see \Medzuch\DhlExpress\Dto\Tracking\TrackingReference}): a
+ * retired code hydrates as a `null` case and cannot break hydration.
  *
  * Used in shipment creation and add-piece requests to associate
  * external reference numbers (PO numbers, RMA numbers, BOLs, etc.)

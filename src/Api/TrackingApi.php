@@ -6,8 +6,8 @@ namespace Medzuch\DhlExpress\Api;
 
 use DateTimeImmutable;
 use InvalidArgumentException;
-use Medzuch\DhlExpress\Dto\Tracking\ShipmentEvent;
 use Medzuch\DhlExpress\Dto\Tracking\TrackingResponse;
+use Medzuch\DhlExpress\Dto\Tracking\TrackingResponseHydrator;
 use Medzuch\DhlExpress\Enum\TrackingLevelOfDetail;
 use Medzuch\DhlExpress\Enum\TrackingView;
 use Medzuch\DhlExpress\Exception\DhlApiException;
@@ -15,7 +15,6 @@ use Medzuch\DhlExpress\Exception\DhlNetworkException;
 use Medzuch\DhlExpress\Exception\DhlNotFoundException;
 use Medzuch\DhlExpress\Http\HttpTransport;
 use Medzuch\DhlExpress\Http\RequestBuilder;
-use Medzuch\DhlExpress\Support\HydrationHelper;
 use Medzuch\DhlExpress\ValueObject\AccountNumber;
 use Medzuch\DhlExpress\ValueObject\TrackingNumber;
 
@@ -43,6 +42,7 @@ final readonly class TrackingApi
     public function __construct(
         private RequestBuilder $requestBuilder,
         private HttpTransport $transport,
+        private TrackingResponseHydrator $hydrator = new TrackingResponseHydrator(),
     ) {
     }
 
@@ -76,7 +76,7 @@ final readonly class TrackingApi
         );
 
         $body = $this->transport->send($request);
-        $shipments = $this->hydrateShipments($body);
+        $shipments = $this->hydrator->hydrate($body);
 
         if ($shipments === []) {
             throw new DhlNotFoundException(
@@ -269,63 +269,6 @@ final readonly class TrackingApi
 
         $body = $this->transport->send($request);
 
-        return $this->hydrateShipments($body);
-    }
-
-    /**
-     * @param array<string, mixed> $body
-     *
-     * @return list<TrackingResponse>
-     */
-    private function hydrateShipments(array $body): array
-    {
-        $shipments = $body['shipments'] ?? null;
-        if (!is_array($shipments)) {
-            return [];
-        }
-
-        $results = [];
-        foreach ($shipments as $shipment) {
-            if (!is_array($shipment)) {
-                continue;
-            }
-
-            /** @var array<string, mixed> $shipment */
-            $results[] = new TrackingResponse(
-                shipmentTrackingNumber: HydrationHelper::stringField($shipment, 'shipmentTrackingNumber'),
-                status: HydrationHelper::stringField($shipment, 'status'),
-                description: HydrationHelper::stringField($shipment, 'description'),
-                events: $this->hydrateEvents($shipment['events'] ?? null),
-            );
-        }
-
-        return $results;
-    }
-
-    /**
-     * @return list<ShipmentEvent>
-     */
-    private function hydrateEvents(mixed $rawEvents): array
-    {
-        if (!is_array($rawEvents)) {
-            return [];
-        }
-
-        $events = [];
-        foreach ($rawEvents as $rawEvent) {
-            if (!is_array($rawEvent)) {
-                continue;
-            }
-
-            /** @var array<string, mixed> $rawEvent */
-            $events[] = new ShipmentEvent(
-                date: HydrationHelper::stringField($rawEvent, 'date'),
-                time: HydrationHelper::stringField($rawEvent, 'time'),
-                typeCode: HydrationHelper::stringField($rawEvent, 'typeCode'),
-                description: HydrationHelper::stringField($rawEvent, 'description'),
-            );
-        }
-
-        return $events;
+        return $this->hydrator->hydrate($body);
     }
 }

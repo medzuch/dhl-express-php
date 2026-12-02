@@ -19,7 +19,7 @@ use Medzuch\DhlExpress\Http\RequestBuilder;
  * for the supplied items. The response shape is the same
  * `supermodelIoLogisticsExpressRates` model the `/rates` endpoints
  * return — line-item-level breakdowns surface inside each
- * {@see \Medzuch\DhlExpress\Dto\Rate\QuotedProduct::$rawItems}.
+ * {@see \Medzuch\DhlExpress\Dto\Rate\QuotedProduct::$items}.
  */
 final readonly class LandedCostApi
 {

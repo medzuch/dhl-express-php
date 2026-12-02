@@ -62,6 +62,13 @@ final class RatesApiIntegrationTest extends IntegrationTestCase
         self::assertNotEmpty($first->productCode);
         self::assertNotEmpty($first->productName);
         self::assertNotSame([], $first->totalPrices);
+
+        // 3.4.0 fields hydrated into typed DTOs.
+        self::assertNotNull($first->pricingDate);
+        self::assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}$/', $first->pricingDate);
+        self::assertNotNull($first->pickupCapabilities);
+        self::assertNotNull($first->pickupCapabilities->localCutoffDateAndTime);
+        self::assertNotNull($first->deliveryCapabilities);
     }
 
     public function testQuoteManyMultiPieceReturnsProducts(): void

@@ -52,6 +52,44 @@ final class InvoiceApiTest extends TestCase
         self::assertStringContainsString('/invoices/upload-invoice-data', (string) $sent->getUri());
     }
 
+    public function testUploadInvoiceDataReturnsStatusAndWarnings(): void
+    {
+        $factory = new Psr17Factory();
+        $mockClient = new MockClient();
+        $mockClient->addResponse($factory->createResponse(200)->withBody($factory->createStream(
+            '{"status": "OK", "warnings": ["some values provided may be invalid"]}',
+        )));
+
+        $result = $this->makeApi($mockClient, $factory)->uploadInvoiceData($this->makeRequest());
+
+        self::assertSame('OK', $result->status);
+        self::assertSame(['some values provided may be invalid'], $result->warnings);
+    }
+
+    public function testUploadInvoiceDataWithoutWarningsReturnsAnEmptyList(): void
+    {
+        $factory = new Psr17Factory();
+        $mockClient = new MockClient();
+        $mockClient->addResponse($factory->createResponse(200)->withBody($factory->createStream('{"status": "OK"}')));
+
+        $result = $this->makeApi($mockClient, $factory)->uploadInvoiceData($this->makeRequest());
+
+        self::assertSame('OK', $result->status);
+        self::assertSame([], $result->warnings);
+    }
+
+    public function testUploadInvoiceDataToleratesAnEmptyBody(): void
+    {
+        $factory = new Psr17Factory();
+        $mockClient = new MockClient();
+        $mockClient->addResponse($factory->createResponse(200)->withBody($factory->createStream('{}')));
+
+        $result = $this->makeApi($mockClient, $factory)->uploadInvoiceData($this->makeRequest());
+
+        self::assertSame('', $result->status);
+        self::assertSame([], $result->warnings);
+    }
+
     public function testUploadInvoiceDataSendsCorrectJsonBody(): void
     {
         $factory = new Psr17Factory();

@@ -29,7 +29,8 @@ final class DhlRateLimitException extends DhlApiException
         array $responseBody = [],
         ?Throwable $previous = null,
         public readonly ?int $retryAfter = null,
+        ?string $invocationId = null,
     ) {
-        parent::__construct($message, $httpStatus, $dhlErrorCode, $dhlMessage, $responseBody, $previous);
+        parent::__construct($message, $httpStatus, $dhlErrorCode, $dhlMessage, $responseBody, $previous, $invocationId);
     }
 }

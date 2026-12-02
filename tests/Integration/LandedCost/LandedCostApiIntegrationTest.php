@@ -89,10 +89,11 @@ final class LandedCostApiIntegrationTest extends IntegrationTestCase
 
         // The /landed-cost response usually omits productCode/productName
         // and instead carries the cost breakdown via totalPrice plus the
-        // per-line-item charges in the `items` block (raw under
-        // QuotedProduct::$rawItems).
+        // per-line-item charges in the `items` block (typed under
+        // QuotedProduct::$items).
         $first = $response->products[0];
         self::assertNotSame([], $first->totalPrices);
-        self::assertNotSame([], $first->rawItems);
+        self::assertNotSame([], $first->items);
+        self::assertGreaterThan(0, $first->items[0]->number);
     }
 }

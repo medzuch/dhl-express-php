@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Medzuch\DhlExpress\Api;
 
+use Medzuch\DhlExpress\Dto\Invoice\UploadInvoiceDataResponse;
 use Medzuch\DhlExpress\Dto\Invoice\UploadStandaloneInvoiceDataRequest;
 use Medzuch\DhlExpress\Exception\DhlApiException;
 use Medzuch\DhlExpress\Exception\DhlNetworkException;
 use Medzuch\DhlExpress\Http\HttpTransport;
 use Medzuch\DhlExpress\Http\RequestBuilder;
+use Medzuch\DhlExpress\Support\HydrationHelper;
 
 /**
  * Invoice endpoints.
@@ -32,10 +34,14 @@ final readonly class InvoiceApi
      *
      * `POST /invoices/upload-invoice-data`
      *
+     * Returns DHL's `status` and any soft-validation `warnings`. (The
+     * per-shipment upload on `ShipmentApi` returns nothing: its 200 has
+     * no body.)
+     *
      * @throws DhlApiException     for DHL-side errors
      * @throws DhlNetworkException for transport-level failures
      */
-    public function uploadInvoiceData(UploadStandaloneInvoiceDataRequest $request): void
+    public function uploadInvoiceData(UploadStandaloneInvoiceDataRequest $request): UploadInvoiceDataResponse
     {
         $httpRequest = $this->requestBuilder->build(
             'POST',
@@ -43,6 +49,11 @@ final readonly class InvoiceApi
             jsonBody: $request->toArray(),
         );
 
-        $this->transport->send($httpRequest);
+        $body = $this->transport->send($httpRequest);
+
+        return new UploadInvoiceDataResponse(
+            status: HydrationHelper::stringField($body, 'status'),
+            warnings: HydrationHelper::stringList($body['warnings'] ?? null),
+        );
     }
 }

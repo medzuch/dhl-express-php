@@ -1,0 +1,85 @@
+{
+  "products": [
+    {
+      "productName": "EXPRESS WORLDWIDE",
+      "productCode": "P",
+      "localProductCode": "P",
+      "localProductCountryCode": "CZ",
+      "networkTypeCode": "TD",
+      "isCustomerAgreement": false,
+      "weight": {
+        "volumetric": 1.2,
+        "provided": 2.5,
+        "unitOfMeasurement": "metric"
+      },
+      "breakdown": [
+        {
+          "name": "EXPRESS WORLDWIDE",
+          "serviceCode": "P",
+          "localServiceCode": "P",
+          "typeCode": "EXPRESS WORLDWIDE",
+          "serviceTypeCode": "XCH",
+          "isCustomerAgreement": false,
+          "isMarketedService": true,
+          "isBillingServiceIndicator": false
+        },
+        {
+          "name": "INSURANCE",
+          "serviceCode": "II"
+        }
+      ],
+      "serviceCodeMutuallyExclusiveGroups": [
+        {
+          "serviceCodeRuleName": "Exclusive Services",
+          "description": "Only one of these services can be selected",
+          "serviceCodes": [
+            {
+              "serviceCode": "II"
+            },
+            {
+              "serviceCode": "IB"
+            }
+          ]
+        }
+      ],
+      "serviceCodeDependencyRuleGroups": [
+        {
+          "dependentServiceCode": "PZ",
+          "dependencyRuleGroup": [
+            {
+              "dependencyRuleName": "Labelfree and PLT rule",
+              "dependencyDescription": "Labelfree requires Paperless Trade (PLT)",
+              "dependencyCondition": "Must provide the requiredServiceCode if dependentServiceCode is provided",
+              "requiredServiceCodes": [
+                {
+                  "serviceCode": "WY"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "pickupCapabilities": {
+        "nextBusinessDay": false,
+        "localCutoffDateAndTime": "2026-10-28T17:00:00",
+        "pickupEarliest": "09:30:00",
+        "pickupLatest": "16:00:00",
+        "pickupCutoffSameDayOutboundProcessing": "16:00:00",
+        "originServiceAreaCode": "PRG",
+        "originFacilityAreaCode": "PR3",
+        "pickupAdditionalDays": 0,
+        "pickupDayOfWeek": 3
+      },
+      "deliveryCapabilities": {
+        "deliveryTypeCode": "QDDC",
+        "estimatedDeliveryDateAndTime": "2026-10-30T12:00:00",
+        "destinationServiceAreaCode": "BTS",
+        "destinationFacilityAreaCode": "BTS",
+        "deliveryAdditionalDays": 0,
+        "deliveryDayOfWeek": 5,
+        "totalTransitDays": "2"
+      }
+    }
+  ],
+  "warnings": []
+}

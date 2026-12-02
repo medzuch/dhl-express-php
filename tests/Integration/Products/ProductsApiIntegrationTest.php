@@ -50,7 +50,7 @@ final class ProductsApiIntegrationTest extends IntegrationTestCase
 
         self::assertNotSame([], $response->products);
         // CZ → US should always include at least one Time Definite (TD) product.
-        $networkTypes = array_map(static fn ($p): string => $p->networkTypeCode, $response->products);
+        $networkTypes = array_map(static fn ($p): string => $p->rawNetworkTypeCode, $response->products);
         self::assertContains('TD', $networkTypes);
     }
 }

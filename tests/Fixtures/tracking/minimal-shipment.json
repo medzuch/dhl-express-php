@@ -1,0 +1,17 @@
+{
+  "shipments": [
+    {
+      "shipmentTrackingNumber": "1234567890",
+      "status": "Success",
+      "description": "Books",
+      "events": [
+        {
+          "date": "2026-10-28",
+          "time": "09:30:00",
+          "typeCode": "PU",
+          "description": "Shipment picked up"
+        }
+      ]
+    }
+  ]
+}

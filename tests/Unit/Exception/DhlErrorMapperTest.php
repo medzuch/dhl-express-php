@@ -49,6 +49,44 @@ final class DhlErrorMapperTest extends TestCase
         self::assertSame($status, $exception->httpStatus);
     }
 
+    /**
+     * @param class-string<DhlApiException> $expectedClass
+     */
+    #[DataProvider('statusToExceptionProvider')]
+    public function testCarriesTheInvocationIdForEveryStatus(int $status, string $expectedClass): void
+    {
+        $exception = (new DhlErrorMapper())->map($status, [], invocationId: '3f2c1a9e-7b44-4c1e-9d2a-0f5e6b7c8d9a');
+
+        self::assertInstanceOf($expectedClass, $exception);
+        self::assertSame('3f2c1a9e-7b44-4c1e-9d2a-0f5e6b7c8d9a', $exception->invocationId);
+    }
+
+    /**
+     * @param class-string<DhlApiException> $expectedClass
+     */
+    #[DataProvider('statusToExceptionProvider')]
+    public function testInvocationIdIsNullWhenAbsent(int $status, string $expectedClass): void
+    {
+        $exception = (new DhlErrorMapper())->map($status, []);
+
+        self::assertInstanceOf($expectedClass, $exception);
+        self::assertNull($exception->invocationId);
+    }
+
+    public function testEmptyInvocationIdIsTreatedAsAbsent(): void
+    {
+        self::assertNull((new DhlErrorMapper())->map(500, [], invocationId: '')->invocationId);
+    }
+
+    public function testRateLimitKeepsRetryAfterAlongsideTheInvocationId(): void
+    {
+        $exception = (new DhlErrorMapper())->map(429, [], 30, 'abc-123');
+
+        self::assertInstanceOf(DhlRateLimitException::class, $exception);
+        self::assertSame(30, $exception->retryAfter);
+        self::assertSame('abc-123', $exception->invocationId);
+    }
+
     public function testFallbackForUnmappedStatusReturnsBaseDhlApiException(): void
     {
         $mapper = new DhlErrorMapper();
