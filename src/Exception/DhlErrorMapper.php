@@ -23,9 +23,16 @@ final class DhlErrorMapper
      *                                 header on a 429 response. Ignored for other
      *                                 status codes; pass `null` when the header was
      *                                 absent or unparsable.
+     * @param ?string      $invocationId Value of the `Invocation-Id` response
+     *                                   header; an empty string counts as absent.
      */
-    public function map(int $httpStatus, array $body, ?int $retryAfter = null): DhlApiException
-    {
+    public function map(
+        int $httpStatus,
+        array $body,
+        ?int $retryAfter = null,
+        ?string $invocationId = null,
+    ): DhlApiException {
+        $invocationId = $invocationId === '' ? null : $invocationId;
         $dhlErrorCode = $this->extractDhlErrorCode($body);
         $dhlMessage = $this->extractDhlMessage($body);
         $message = $this->buildExceptionMessage($httpStatus, $dhlErrorCode, $dhlMessage);
@@ -38,6 +45,7 @@ final class DhlErrorMapper
                 dhlMessage: $dhlMessage,
                 responseBody: $body,
                 retryAfter: $retryAfter,
+                invocationId: $invocationId,
             );
         }
 
@@ -56,6 +64,7 @@ final class DhlErrorMapper
             dhlErrorCode: $dhlErrorCode,
             dhlMessage: $dhlMessage,
             responseBody: $body,
+            invocationId: $invocationId,
         );
     }
 

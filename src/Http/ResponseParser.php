@@ -46,7 +46,7 @@ final readonly class ResponseParser
         $body = $this->tryDecode($rawBody);
         $retryAfter = $status === 429 ? $this->parseRetryAfter($response) : null;
 
-        throw $this->errorMapper->map($status, $body, $retryAfter);
+        throw $this->errorMapper->map($status, $body, $retryAfter, $response->getHeaderLine('Invocation-Id'));
     }
 
     /**

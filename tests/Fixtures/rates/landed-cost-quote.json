@@ -1,0 +1,65 @@
+{
+  "products": [
+    {
+      "productName": "EXPRESS WORLDWIDE",
+      "productCode": "P",
+      "networkTypeCode": "TD",
+      "weight": {
+        "provided": 2.5,
+        "unitOfMeasurement": "metric"
+      },
+      "totalPrice": [
+        {
+          "currencyType": "BILLC",
+          "priceCurrency": "USD",
+          "price": 212.4
+        }
+      ],
+      "items": [
+        {
+          "number": 1,
+          "breakdown": [
+            {
+              "name": "DUTY",
+              "serviceCode": "II",
+              "typeCode": "DUTY",
+              "serviceTypeCode": "FEE",
+              "price": 20,
+              "priceCurrency": "USD",
+              "isMarketedService": false,
+              "isBillingServiceIndicator": false,
+              "priceBreakdown": [
+                {
+                  "priceType": "P",
+                  "typeCode": "DUTY",
+                  "price": 20,
+                  "rate": 10,
+                  "basePrice": 200
+                }
+              ],
+              "tariffRateFormula": "((10 % COST))"
+            }
+          ]
+        },
+        {
+          "number": 2,
+          "breakdown": [
+            {
+              "name": "DUTY",
+              "typeCode": "DUTY",
+              "price": 7.5,
+              "priceCurrency": "USD"
+            },
+            {
+              "name": "VAT",
+              "typeCode": "TAX",
+              "price": 15.2,
+              "priceCurrency": "USD"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "warnings": []
+}

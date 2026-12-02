@@ -104,6 +104,7 @@ final class ShipmentApiIntegrationTest extends IntegrationTestCase
                     new ImageOption(typeCode: 'label', isRequested: true),
                 ],
             ))
+            ->withGetRateEstimates(true)
             ->build();
 
         try {
@@ -115,6 +116,8 @@ final class ShipmentApiIntegrationTest extends IntegrationTestCase
             // exception path still proves the full pipeline works.
             self::assertNotNull($exception->dhlMessage);
             self::assertStringContainsString('8009', $exception->dhlMessage);
+            // DHL sends an Invocation-Id on error responses too.
+            self::assertNotNull($exception->invocationId);
 
             return;
         }
@@ -124,6 +127,13 @@ final class ShipmentApiIntegrationTest extends IntegrationTestCase
         // some fields (notably shipmentTrackingNumber) are typically
         // empty because no real shipment was created.
         self::assertInstanceOf(CreateShipmentResponse::class, $response);
+
+        // getRateEstimates=true: DHL returns the estimated charges.
+        self::assertNotSame([], $response->shipmentCharges);
+        foreach ($response->shipmentCharges as $charge) {
+            self::assertNotSame('', $charge->currencyType);
+            self::assertNotSame('', $charge->priceCurrency);
+        }
     }
 
     /**

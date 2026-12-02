@@ -20,6 +20,11 @@ use Medzuch\DhlExpress\Support\HydrationHelper;
  */
 final class RatesResponseHydrator
 {
+    public function __construct(
+        private readonly ProductDetailsHydrator $productDetails = new ProductDetailsHydrator(),
+    ) {
+    }
+
     /**
      * @param array<string, mixed> $body
      */
@@ -77,22 +82,6 @@ final class RatesResponseHydrator
     {
         $rawNetworkTypeCode = HydrationHelper::stringField($raw, 'networkTypeCode');
 
-        $rawItems = [];
-        if (isset($raw['items']) && is_array($raw['items'])) {
-            foreach ($raw['items'] as $item) {
-                if (is_array($item)) {
-                    /** @var array<string, mixed> $item */
-                    $rawItems[] = $item;
-                }
-            }
-        }
-
-        $pickupCapabilities = null;
-        if (isset($raw['pickupCapabilities']) && is_array($raw['pickupCapabilities'])) {
-            /** @var array<string, mixed> $pickupCapabilities */
-            $pickupCapabilities = $raw['pickupCapabilities'];
-        }
-
         return new QuotedProduct(
             productName: HydrationHelper::stringField($raw, 'productName'),
             productCode: HydrationHelper::stringField($raw, 'productCode'),
@@ -101,28 +90,21 @@ final class RatesResponseHydrator
             networkTypeCode: RateNetworkTypeCode::tryFrom($rawNetworkTypeCode),
             rawNetworkTypeCode: $rawNetworkTypeCode,
             isCustomerAgreement: HydrationHelper::nullableBoolField($raw, 'isCustomerAgreement'),
-            weight: $this->hydrateQuotedWeight($raw['weight'] ?? null),
+            weight: $this->productDetails->hydrateWeight($raw['weight'] ?? null),
             totalPrices: $this->hydrateTotalPrices($raw['totalPrice'] ?? null),
             totalPriceBreakdowns: $this->hydrateTotalPriceBreakdowns($raw['totalPriceBreakdown'] ?? null),
             detailedPriceBreakdowns: $this->hydrateDetailedPriceBreakdowns($raw['detailedPriceBreakdown'] ?? null),
-            pickupCapabilities: $pickupCapabilities,
-            deliveryCapabilities: $this->hydrateDeliveryCapability($raw['deliveryCapabilities'] ?? null),
+            pickupCapabilities: $this->productDetails->hydratePickupCapability($raw['pickupCapabilities'] ?? null),
+            deliveryCapabilities: $this->productDetails->hydrateDeliveryCapability($raw['deliveryCapabilities'] ?? null),
             estimatedDeliveryDate: $this->hydrateEstimatedDeliveryDate($raw['estimatedDeliveryDate'] ?? null),
-            rawItems: $rawItems,
-        );
-    }
-
-    private function hydrateQuotedWeight(mixed $raw): ?QuotedWeight
-    {
-        if (!is_array($raw)) {
-            return null;
-        }
-
-        /** @var array<string, mixed> $raw */
-        return new QuotedWeight(
-            volumetric: HydrationHelper::floatField($raw, 'volumetric'),
-            provided: HydrationHelper::floatField($raw, 'provided'),
-            unitOfMeasurement: HydrationHelper::stringField($raw, 'unitOfMeasurement'),
+            items: $this->hydrateItems($raw['items'] ?? null),
+            serviceCodeMutuallyExclusiveGroups: $this->productDetails->hydrateMutuallyExclusiveGroups(
+                $raw['serviceCodeMutuallyExclusiveGroups'] ?? null,
+            ),
+            serviceCodeDependencyRuleGroups: $this->productDetails->hydrateDependencyRuleGroups(
+                $raw['serviceCodeDependencyRuleGroups'] ?? null,
+            ),
+            pricingDate: HydrationHelper::nullableStringField($raw, 'pricingDate'),
         );
     }
 
@@ -221,31 +203,7 @@ final class RatesResponseHydrator
                         continue;
                     }
                     /** @var array<string, mixed> $detail */
-                    $innerBreakdown = [];
-                    $rawInner = $detail['priceBreakdown'] ?? null;
-                    if (is_array($rawInner)) {
-                        foreach ($rawInner as $row) {
-                            if (is_array($row)) {
-                                /** @var array<string, mixed> $row */
-                                $innerBreakdown[] = $row;
-                            }
-                        }
-                    }
-
-                    $details[] = new BreakdownDetail(
-                        name: HydrationHelper::stringField($detail, 'name'),
-                        serviceCode: HydrationHelper::nullableStringField($detail, 'serviceCode'),
-                        localServiceCode: HydrationHelper::nullableStringField($detail, 'localServiceCode'),
-                        typeCode: HydrationHelper::nullableStringField($detail, 'typeCode'),
-                        serviceTypeCode: HydrationHelper::nullableStringField($detail, 'serviceTypeCode'),
-                        price: HydrationHelper::floatField($detail, 'price') ?? 0.0,
-                        priceCurrency: HydrationHelper::nullableStringField($detail, 'priceCurrency'),
-                        isCustomerAgreement: HydrationHelper::nullableBoolField($detail, 'isCustomerAgreement'),
-                        isMarketedService: HydrationHelper::nullableBoolField($detail, 'isMarketedService'),
-                        isBillingServiceIndicator: HydrationHelper::nullableBoolField($detail, 'isBillingServiceIndicator'),
-                        priceBreakdown: $innerBreakdown,
-                        tariffRateFormula: HydrationHelper::nullableStringField($detail, 'tariffRateFormula'),
-                    );
+                    $details[] = $this->hydrateBreakdownDetail($detail);
                 }
             }
 
@@ -260,21 +218,85 @@ final class RatesResponseHydrator
         return $rows;
     }
 
-    private function hydrateDeliveryCapability(mixed $raw): ?DeliveryCapability
+    /**
+     * Landed-cost `items[]`; entries without a numeric `number` are
+     * skipped, since the number is what ties a result to its line item.
+     *
+     * @return list<LandedCostItem>
+     */
+    private function hydrateItems(mixed $raw): array
     {
         if (!is_array($raw)) {
-            return null;
+            return [];
         }
 
-        /** @var array<string, mixed> $raw */
-        return new DeliveryCapability(
-            deliveryTypeCode: HydrationHelper::nullableStringField($raw, 'deliveryTypeCode'),
-            estimatedDeliveryDateAndTime: HydrationHelper::nullableStringField($raw, 'estimatedDeliveryDateAndTime'),
-            destinationServiceAreaCode: HydrationHelper::nullableStringField($raw, 'destinationServiceAreaCode'),
-            destinationFacilityAreaCode: HydrationHelper::nullableStringField($raw, 'destinationFacilityAreaCode'),
-            deliveryAdditionalDays: HydrationHelper::floatField($raw, 'deliveryAdditionalDays'),
-            deliveryDayOfWeek: HydrationHelper::intField($raw, 'deliveryDayOfWeek'),
-            totalTransitDays: HydrationHelper::intField($raw, 'totalTransitDays'),
+        $items = [];
+        foreach ($raw as $entry) {
+            if (!is_array($entry)) {
+                continue;
+            }
+            /** @var array<string, mixed> $entry */
+            $number = HydrationHelper::intField($entry, 'number');
+            if ($number === null) {
+                continue;
+            }
+
+            $breakdown = [];
+            $rawBreakdown = $entry['breakdown'] ?? null;
+            if (is_array($rawBreakdown)) {
+                foreach ($rawBreakdown as $detail) {
+                    if (is_array($detail)) {
+                        /** @var array<string, mixed> $detail */
+                        $breakdown[] = $this->hydrateBreakdownDetail($detail);
+                    }
+                }
+            }
+
+            $items[] = new LandedCostItem(number: $number, breakdown: $breakdown);
+        }
+
+        return $items;
+    }
+
+    /**
+     * One `breakdown[]` row, shared by detailed price breakdowns and
+     * landed-cost items.
+     *
+     * @param array<string, mixed> $detail
+     */
+    private function hydrateBreakdownDetail(array $detail): BreakdownDetail
+    {
+        $priceBreakdown = [];
+        $rawInner = $detail['priceBreakdown'] ?? null;
+        if (is_array($rawInner)) {
+            foreach ($rawInner as $row) {
+                if (!is_array($row)) {
+                    continue;
+                }
+                /** @var array<string, mixed> $row */
+                $priceBreakdown[] = new PriceBreakdownDetail(
+                    priceType: HydrationHelper::nullableStringField($row, 'priceType'),
+                    typeCode: HydrationHelper::nullableStringField($row, 'typeCode'),
+                    price: HydrationHelper::floatField($row, 'price'),
+                    rate: HydrationHelper::floatField($row, 'rate'),
+                    basePrice: HydrationHelper::floatField($row, 'basePrice'),
+                );
+            }
+        }
+
+        return new BreakdownDetail(
+            name: HydrationHelper::stringField($detail, 'name'),
+            serviceCode: HydrationHelper::nullableStringField($detail, 'serviceCode'),
+            localServiceCode: HydrationHelper::nullableStringField($detail, 'localServiceCode'),
+            typeCode: HydrationHelper::nullableStringField($detail, 'typeCode'),
+            serviceTypeCode: HydrationHelper::nullableStringField($detail, 'serviceTypeCode'),
+            price: HydrationHelper::floatField($detail, 'price') ?? 0.0,
+            priceCurrency: HydrationHelper::nullableStringField($detail, 'priceCurrency'),
+            isCustomerAgreement: HydrationHelper::nullableBoolField($detail, 'isCustomerAgreement'),
+            isMarketedService: HydrationHelper::nullableBoolField($detail, 'isMarketedService'),
+            isBillingServiceIndicator: HydrationHelper::nullableBoolField($detail, 'isBillingServiceIndicator'),
+            priceBreakdown: $priceBreakdown,
+            tariffRateFormula: HydrationHelper::nullableStringField($detail, 'tariffRateFormula'),
         );
     }
 

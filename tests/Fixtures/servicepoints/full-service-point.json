@@ -1,0 +1,143 @@
+{
+  "status": {
+    "statusCode": 200
+  },
+  "searchAddress": "Prague",
+  "mapCulture": "cs-CZ",
+  "mapLanguage": "cs",
+  "liteMode": false,
+  "translations": {
+    "openingHours": "Otevírací doba"
+  },
+  "promotion": {
+    "id": 7,
+    "clientId": "dhl",
+    "capability": "PROMO",
+    "startDate": "2026-12-01T00:00:00Z",
+    "endDate": "2026-12-31T23:59:59Z",
+    "text": "Ship before Christmas"
+  },
+  "servicePoints": [
+    {
+      "facilityId": "PRGXZ1",
+      "facilityTypeCode": "SVP",
+      "serviceAreaCode": "PRG",
+      "servicePointName": "DHL Express ServicePoint Florenc",
+      "localName": "DHL Express Florenc",
+      "servicePointType": "PARTNER",
+      "address": {
+        "addressLine1": "Křižíkova 2",
+        "city": "Praha 8",
+        "zipCode": "18600",
+        "country": "CZ"
+      },
+      "geoLocation": {
+        "latitude": 50.0911,
+        "longitude": 14.4401
+      },
+      "distance": "0.4 km",
+      "shippingCutOffTime": "17:00",
+      "openingHours": {
+        "openingHours": [
+          {
+            "dayOfWeek": "MONDAY",
+            "openingTime": "08:00",
+            "closingTime": "18:00"
+          }
+        ],
+        "holidays": {
+          "open": [
+            {
+              "date": "2026-12-31",
+              "from": "09:00",
+              "to": "12:00"
+            }
+          ],
+          "closed": [
+            {
+              "from": "2026-12-24",
+              "to": "2026-12-26"
+            }
+          ]
+        }
+      },
+      "servicePointCapabilities": {
+        "parkingAvailable": true,
+        "disabledAccess": false,
+        "shipmentDropOff": true,
+        "shipmentCollection": true,
+        "internationalShipping": true,
+        "domesticShipping": false,
+        "labelPrinting": true,
+        "receiverPaid": false,
+        "payWithCash": true,
+        "payWithCreditCard": true,
+        "payWithCheque": false,
+        "payWithMobile": true,
+        "payWithPayPal": false,
+        "pieceWeightLimit": 30,
+        "pieceWeightLimitUnit": "KG",
+        "pieceDimensionsLimit": {
+          "l": 120,
+          "w": 80,
+          "h": 80
+        },
+        "pieceDimensionsLimitUnit": "CM",
+        "pieceCountLimit": 5,
+        "capabilityCodes": "PDO,PCO,PLP"
+      },
+      "contactDetails": {
+        "phoneNumber": "+420 220 300 111",
+        "linkUri": "https://locator.dhl.com/PRGXZ1",
+        "contactType": "PHONE"
+      },
+      "shipmentLimitations": {
+        "maxNumberOfPieces": {
+          "value": 5,
+          "uom": "PCS"
+        },
+        "maxShipmentWeight": {
+          "value": 70,
+          "uom": "KG"
+        }
+      },
+      "shipmentLimitationsByPiece": {
+        "pieceSizeLimit1": {
+          "value": 120,
+          "uom": "CM"
+        },
+        "pieceSizeLimit2": {
+          "value": 80,
+          "uom": "CM"
+        },
+        "pieceSizeLimit3": {
+          "value": 80,
+          "uom": "CM"
+        },
+        "maxPieceWeight": {
+          "value": 30,
+          "uom": "KG"
+        }
+      },
+      "chargeCode": "STD",
+      "promotion": {
+        "id": 8,
+        "clientId": "dhl",
+        "capability": "PROMO",
+        "startDate": "2026-12-01T00:00:00Z",
+        "endDate": "2026-12-31T23:59:59Z",
+        "text": "10% off at Florenc"
+      },
+      "capacityStatus": {
+        "sev": "WARN",
+        "dsc": "Limited capacity"
+      },
+      "workWeekStart": 1,
+      "locatedAt": "Inside the Florenc bus terminal",
+      "timeZoneInt": {
+        "id": "Europe/Prague",
+        "fixed": false
+      }
+    }
+  ]
+}

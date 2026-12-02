@@ -132,6 +132,140 @@ final class ServicePointApiTest extends TestCase
         self::assertSame('WEEKEND', $sp->openingHours[0]->rawDayOfWeek);
     }
 
+    public function testFullServicePointExposesCapabilities(): void
+    {
+        $capabilities = $this->findFixture('full-service-point.json')->servicePoints[0]->capabilities;
+
+        self::assertNotNull($capabilities);
+        self::assertTrue($capabilities->shipmentDropOff);
+        self::assertTrue($capabilities->shipmentCollection);
+        self::assertTrue($capabilities->internationalShipping);
+        self::assertFalse($capabilities->domesticShipping);
+        self::assertTrue($capabilities->labelPrinting);
+        self::assertFalse($capabilities->receiverPaid);
+        self::assertTrue($capabilities->payWithCash);
+        self::assertTrue($capabilities->payWithCreditCard);
+        self::assertFalse($capabilities->payWithCheque);
+        self::assertTrue($capabilities->payWithMobile);
+        self::assertFalse($capabilities->payWithPayPal);
+        self::assertTrue($capabilities->parkingAvailable);
+        self::assertFalse($capabilities->disabledAccess);
+        self::assertSame(30.0, $capabilities->pieceWeightLimit);
+        self::assertSame('KG', $capabilities->pieceWeightLimitUnit);
+        self::assertNotNull($capabilities->pieceDimensionsLimit);
+        self::assertSame(120.0, $capabilities->pieceDimensionsLimit->length);
+        self::assertSame(80.0, $capabilities->pieceDimensionsLimit->width);
+        self::assertSame(80.0, $capabilities->pieceDimensionsLimit->height);
+        self::assertSame('CM', $capabilities->pieceDimensionsLimitUnit);
+        self::assertSame(5, $capabilities->pieceCountLimit);
+        self::assertSame('PDO,PCO,PLP', $capabilities->capabilityCodes);
+    }
+
+    public function testFullServicePointExposesContactDetailsAndLimitations(): void
+    {
+        $point = $this->findFixture('full-service-point.json')->servicePoints[0];
+
+        self::assertNotNull($point->contactDetails);
+        self::assertSame('+420 220 300 111', $point->contactDetails->phoneNumber);
+        self::assertSame('https://locator.dhl.com/PRGXZ1', $point->contactDetails->linkUri);
+        self::assertSame('PHONE', $point->contactDetails->contactType);
+
+        self::assertNotNull($point->shipmentLimitations);
+        self::assertNotNull($point->shipmentLimitations->maxShipmentWeight);
+        self::assertSame(70.0, $point->shipmentLimitations->maxShipmentWeight->value);
+        self::assertSame('KG', $point->shipmentLimitations->maxShipmentWeight->uom);
+        self::assertNotNull($point->shipmentLimitations->maxNumberOfPieces);
+        self::assertSame(5.0, $point->shipmentLimitations->maxNumberOfPieces->value);
+
+        self::assertNotNull($point->pieceLimitations);
+        self::assertNotNull($point->pieceLimitations->pieceSizeLimit1);
+        self::assertSame(120.0, $point->pieceLimitations->pieceSizeLimit1->value);
+        self::assertNotNull($point->pieceLimitations->pieceSizeLimit3);
+        self::assertSame('CM', $point->pieceLimitations->pieceSizeLimit3->uom);
+        self::assertNotNull($point->pieceLimitations->maxPieceWeight);
+        self::assertSame(30.0, $point->pieceLimitations->maxPieceWeight->value);
+
+        self::assertSame('STD', $point->chargeCode);
+    }
+
+    public function testFullServicePointExposesScheduleAndStatus(): void
+    {
+        $point = $this->findFixture('full-service-point.json')->servicePoints[0];
+
+        self::assertCount(1, $point->holidayClosedPeriods);
+        self::assertSame('2026-12-24', $point->holidayClosedPeriods[0]->from);
+        self::assertSame('2026-12-26', $point->holidayClosedPeriods[0]->to);
+        self::assertNull($point->holidayClosedPeriods[0]->date);
+        self::assertCount(1, $point->holidayOpenPeriods);
+        self::assertSame('2026-12-31', $point->holidayOpenPeriods[0]->date);
+        self::assertSame('09:00', $point->holidayOpenPeriods[0]->from);
+        self::assertSame('12:00', $point->holidayOpenPeriods[0]->to);
+
+        self::assertSame('Europe/Prague', $point->timeZone);
+        self::assertSame(1, $point->workWeekStart);
+        self::assertSame('Inside the Florenc bus terminal', $point->locatedAt);
+        self::assertNotNull($point->capacityStatus);
+        self::assertSame('WARN', $point->capacityStatus->severity);
+        self::assertSame('Limited capacity', $point->capacityStatus->description);
+    }
+
+    public function testMarketingFieldsAreIgnored(): void
+    {
+        $result = $this->findFixture('full-service-point.json');
+
+        self::assertCount(1, $result->servicePoints);
+        foreach (['promotion', 'partner', 'translations'] as $marketingField) {
+            self::assertFalse(property_exists($result->servicePoints[0], $marketingField));
+            self::assertFalse(property_exists($result, $marketingField));
+        }
+    }
+
+    public function testSparseGroupsFallBackToAbsentValues(): void
+    {
+        $factory = new Psr17Factory();
+        $mockClient = new MockClient();
+        $mockClient->addResponse($factory->createResponse(200)->withBody($factory->createStream((string) json_encode([
+            'servicePoints' => [[
+                'facilityId' => 'X',
+                'timeZone' => 'Europe/Bratislava',
+                'timeZoneInt' => ['id' => 'Europe/Prague'],
+                'servicePointCapabilities' => ['pieceDimensionsLimit' => ['l' => 120, 'w' => 80]],
+                'shipmentLimitations' => ['maxShipmentWeight' => ['uom' => 'KG']],
+                'openingHours' => ['holidays' => ['closed' => ['junk', ['from' => '2026-12-24']]]],
+            ]],
+        ]))));
+
+        $point = $this->makeApi($mockClient, $factory)->find(
+            (new ServicePointFindCriteriaBuilder())->withAddress('Prague', new CountryCode('CZ'))->build(),
+        )->servicePoints[0];
+
+        self::assertSame('Europe/Bratislava', $point->timeZone);
+        self::assertNotNull($point->capabilities);
+        self::assertNull($point->capabilities->pieceDimensionsLimit);
+        self::assertNotNull($point->shipmentLimitations);
+        self::assertNull($point->shipmentLimitations->maxShipmentWeight);
+        self::assertCount(1, $point->holidayClosedPeriods);
+        self::assertNull($point->holidayClosedPeriods[0]->to);
+        self::assertSame([], $point->holidayOpenPeriods);
+    }
+
+    public function testServicePointWithoutTheNewGroupsReportsThemAsAbsent(): void
+    {
+        $point = $this->findFixture('prague.json')->servicePoints[0];
+
+        self::assertNull($point->capabilities);
+        self::assertNull($point->contactDetails);
+        self::assertNull($point->shipmentLimitations);
+        self::assertNull($point->pieceLimitations);
+        self::assertNull($point->chargeCode);
+        self::assertSame([], $point->holidayOpenPeriods);
+        self::assertSame([], $point->holidayClosedPeriods);
+        self::assertNull($point->timeZone);
+        self::assertNull($point->workWeekStart);
+        self::assertNull($point->locatedAt);
+        self::assertNull($point->capacityStatus);
+    }
+
     public function testEmitsExpectedQueryParameters(): void
     {
         $factory = new Psr17Factory();
@@ -268,6 +402,21 @@ final class ServicePointApiTest extends TestCase
         $transport = new HttpTransport($mockClient, new ResponseParser(new DhlErrorMapper()));
 
         return new ServicePointApi($builder, $transport);
+    }
+
+    private function findFixture(string $name): ServicePointFindResponse
+    {
+        $factory = new Psr17Factory();
+        $mockClient = new MockClient();
+        $mockClient->addResponse(
+            $factory->createResponse(200)->withBody($factory->createStream($this->loadFixture($name))),
+        );
+
+        return $this->makeApi($mockClient, $factory)->find(
+            (new ServicePointFindCriteriaBuilder())
+                ->withAddress('Prague', new CountryCode('CZ'))
+                ->build(),
+        );
     }
 
     private function loadFixture(string $name): string

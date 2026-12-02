@@ -12,6 +12,7 @@ use Medzuch\DhlExpress\ClientConfig;
 use Medzuch\DhlExpress\Enum\ApiEnvironment;
 use Medzuch\DhlExpress\Enum\DimensionUnit;
 use Medzuch\DhlExpress\Enum\EstimatedDeliveryDateTypeCode;
+use Medzuch\DhlExpress\Enum\RateNetworkTypeCode;
 use Medzuch\DhlExpress\Enum\UnitSystem;
 use Medzuch\DhlExpress\Enum\WeightUnit;
 use Medzuch\DhlExpress\Exception\DhlErrorMapper;
@@ -48,10 +49,85 @@ final class ProductsApiTest extends TestCase
         self::assertCount(3, $result->products);
         self::assertSame('EXPRESS WORLDWIDE', $result->products[0]->productName);
         self::assertSame('P', $result->products[0]->productCode);
-        self::assertSame('TD', $result->products[0]->networkTypeCode);
+        self::assertSame(RateNetworkTypeCode::TD, $result->products[0]->networkTypeCode);
+        self::assertSame('TD', $result->products[0]->rawNetworkTypeCode);
         self::assertFalse($result->products[0]->isCustomerAgreement);
         self::assertSame('H', $result->products[2]->productCode);
         self::assertTrue($result->products[2]->isCustomerAgreement);
+    }
+
+    public function testFullProductExposesServiceRuleGroups(): void
+    {
+        $product = $this->listFixture('full-product.json')->products[0];
+
+        self::assertCount(1, $product->serviceCodeMutuallyExclusiveGroups);
+        self::assertSame('Exclusive Services', $product->serviceCodeMutuallyExclusiveGroups[0]->serviceCodeRuleName);
+        self::assertSame(['II', 'IB'], $product->serviceCodeMutuallyExclusiveGroups[0]->serviceCodes);
+        self::assertCount(1, $product->serviceCodeDependencyRuleGroups);
+        self::assertSame('PZ', $product->serviceCodeDependencyRuleGroups[0]->dependentServiceCode);
+        self::assertSame(['WY'], $product->serviceCodeDependencyRuleGroups[0]->dependencyRuleGroup[0]->requiredServiceCodes);
+    }
+
+    public function testFullProductExposesWeightBreakdownAndCapabilities(): void
+    {
+        $product = $this->listFixture('full-product.json')->products[0];
+
+        self::assertNotNull($product->weight);
+        self::assertSame(1.2, $product->weight->volumetric);
+        self::assertSame(2.5, $product->weight->provided);
+        self::assertSame('metric', $product->weight->unitOfMeasurement);
+
+        self::assertCount(2, $product->breakdown);
+        self::assertSame('EXPRESS WORLDWIDE', $product->breakdown[0]->name);
+        self::assertSame('P', $product->breakdown[0]->serviceCode);
+        self::assertSame('P', $product->breakdown[0]->localServiceCode);
+        self::assertSame('EXPRESS WORLDWIDE', $product->breakdown[0]->typeCode);
+        self::assertSame('XCH', $product->breakdown[0]->serviceTypeCode);
+        self::assertFalse($product->breakdown[0]->isCustomerAgreement);
+        self::assertTrue($product->breakdown[0]->isMarketedService);
+        self::assertFalse($product->breakdown[0]->isBillingServiceIndicator);
+        self::assertSame('II', $product->breakdown[1]->serviceCode);
+        self::assertNull($product->breakdown[1]->isMarketedService);
+
+        self::assertNotNull($product->pickupCapabilities);
+        self::assertSame('2026-10-28T17:00:00', $product->pickupCapabilities->localCutoffDateAndTime);
+        self::assertNotNull($product->deliveryCapabilities);
+        self::assertSame(2, $product->deliveryCapabilities->totalTransitDays);
+        self::assertSame('BTS', $product->deliveryCapabilities->destinationServiceAreaCode);
+    }
+
+    public function testProductWithoutDetailsReportsThemAsAbsent(): void
+    {
+        $product = $this->listFixture('cz-to-us.json')->products[0];
+
+        self::assertNull($product->weight);
+        self::assertSame([], $product->breakdown);
+        self::assertNull($product->pickupCapabilities);
+        self::assertNull($product->deliveryCapabilities);
+    }
+
+    public function testUnknownNetworkTypeKeepsTheRawCode(): void
+    {
+        $factory = new Psr17Factory();
+        $mockClient = new MockClient();
+        $mockClient->addResponse($factory->createResponse(200)->withBody($factory->createStream(
+            '{"products": [{"productCode": "P", "networkTypeCode": "XX", "breakdown": ["junk", {"serviceCode": "II"}]}]}',
+        )));
+
+        $product = $this->callList($this->makeApi($mockClient, $factory))->products[0];
+
+        self::assertNull($product->networkTypeCode);
+        self::assertSame('XX', $product->rawNetworkTypeCode);
+        self::assertCount(1, $product->breakdown);
+        self::assertSame('', $product->breakdown[0]->name);
+    }
+
+    public function testProductWithoutRuleGroupsExposesEmptyLists(): void
+    {
+        $product = $this->listFixture('cz-to-us.json')->products[0];
+
+        self::assertSame([], $product->serviceCodeMutuallyExclusiveGroups);
+        self::assertSame([], $product->serviceCodeDependencyRuleGroups);
     }
 
     public function testEmitsRequiredAndOptionalQueryParameters(): void
@@ -171,6 +247,17 @@ final class ProductsApiTest extends TestCase
         $transport = new HttpTransport($mockClient, new ResponseParser(new DhlErrorMapper()));
 
         return new ProductsApi($builder, $transport);
+    }
+
+    private function listFixture(string $name): \Medzuch\DhlExpress\Dto\Product\ProductsResponse
+    {
+        $factory = new Psr17Factory();
+        $mockClient = new MockClient();
+        $mockClient->addResponse(
+            $factory->createResponse(200)->withBody($factory->createStream($this->loadFixture($name))),
+        );
+
+        return $this->callList($this->makeApi($mockClient, $factory));
     }
 
     private function loadFixture(string $name): string

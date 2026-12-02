@@ -9,11 +9,9 @@ use Medzuch\DhlExpress\Enum\RateNetworkTypeCode;
 /**
  * One quoted product entry returned by `/rates` or `/landed-cost`.
  *
- * Captures the most useful fields callers need today; richer DHL
- * data (mutually-exclusive service-code groups, rule-group
- * dependencies, raw item-level breakdowns from /landed-cost) sits in
- * {@see self::$rawItems} so a future caller can fan out without
- * needing a hydrator change first.
+ * Every nested structure is typed. `items` (item-level duties and
+ * taxes) is only populated by `/landed-cost`; `pricingDate`,
+ * capabilities and service rule groups appear when DHL returns them.
  */
 final readonly class QuotedProduct
 {
@@ -21,8 +19,9 @@ final readonly class QuotedProduct
      * @param list<TotalPrice>             $totalPrices
      * @param list<TotalPriceBreakdown>    $totalPriceBreakdowns
      * @param list<DetailedPriceBreakdown> $detailedPriceBreakdowns
-     * @param array<string, mixed>|null    $pickupCapabilities
-     * @param list<array<string, mixed>>   $rawItems Item-level detail returned by /landed-cost
+     * @param list<LandedCostItem>         $items    Item-level detail returned by /landed-cost
+     * @param list<ServiceCodeMutuallyExclusiveGroup> $serviceCodeMutuallyExclusiveGroups
+     * @param list<ServiceCodeDependencyRuleGroup>    $serviceCodeDependencyRuleGroups
      */
     public function __construct(
         public string $productName,
@@ -36,10 +35,13 @@ final readonly class QuotedProduct
         public array $totalPrices,
         public array $totalPriceBreakdowns,
         public array $detailedPriceBreakdowns,
-        public ?array $pickupCapabilities,
+        public ?PickupCapability $pickupCapabilities,
         public ?DeliveryCapability $deliveryCapabilities,
         public ?EstimatedDeliveryDate $estimatedDeliveryDate,
-        public array $rawItems,
+        public array $items,
+        public array $serviceCodeMutuallyExclusiveGroups = [],
+        public array $serviceCodeDependencyRuleGroups = [],
+        public ?string $pricingDate = null,
     ) {
     }
 }

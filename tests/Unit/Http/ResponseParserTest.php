@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Medzuch\DhlExpress\Tests\Unit\Http;
 
+use Medzuch\DhlExpress\Exception\DhlApiException;
 use Medzuch\DhlExpress\Exception\DhlAuthenticationException;
 use Medzuch\DhlExpress\Exception\DhlErrorMapper;
 use Medzuch\DhlExpress\Exception\DhlNotFoundException;
@@ -12,6 +13,7 @@ use Medzuch\DhlExpress\Exception\DhlServerException;
 use Medzuch\DhlExpress\Exception\DhlValidationException;
 use Medzuch\DhlExpress\Http\ResponseParser;
 use Nyholm\Psr7\Factory\Psr17Factory;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 
@@ -101,6 +103,76 @@ final class ResponseParserTest extends TestCase
         $this->expectException(DhlServerException::class);
 
         $parser->parse($this->jsonResponse(500, ['detail' => 'internal error']));
+    }
+
+    /**
+     * @return iterable<string, array{int, string}>
+     */
+    public static function errorStatusesAndHeaderNames(): iterable
+    {
+        foreach ([400, 404, 422, 500] as $status) {
+            yield "{$status} Invocation-Id" => [$status, 'Invocation-Id'];
+            yield "{$status} invocation-id" => [$status, 'invocation-id'];
+        }
+    }
+
+    #[DataProvider('errorStatusesAndHeaderNames')]
+    public function testExceptionCarriesTheInvocationIdHeaderInAnyCase(int $status, string $headerName): void
+    {
+        $parser = new ResponseParser(new DhlErrorMapper());
+        $factory = new Psr17Factory();
+        $response = $factory->createResponse($status)
+            ->withHeader($headerName, '3f2c1a9e-7b44-4c1e-9d2a-0f5e6b7c8d9a')
+            ->withBody($factory->createStream(json_encode(['detail' => 'failed'], JSON_THROW_ON_ERROR)));
+
+        try {
+            $parser->parse($response);
+            self::fail('Expected DhlApiException');
+        } catch (DhlApiException $e) {
+            self::assertSame($status, $e->httpStatus);
+            self::assertSame('3f2c1a9e-7b44-4c1e-9d2a-0f5e6b7c8d9a', $e->invocationId);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{int}>
+     */
+    public static function errorStatuses(): iterable
+    {
+        foreach ([400, 404, 422, 500] as $status) {
+            yield (string) $status => [$status];
+        }
+    }
+
+    #[DataProvider('errorStatuses')]
+    public function testInvocationIdIsNullWhenTheHeaderIsAbsent(int $status): void
+    {
+        $parser = new ResponseParser(new DhlErrorMapper());
+
+        try {
+            $parser->parse($this->jsonResponse($status, ['detail' => 'failed']));
+            self::fail('Expected DhlApiException');
+        } catch (DhlApiException $e) {
+            self::assertNull($e->invocationId);
+        }
+    }
+
+    public function testRateLimitExceptionCarriesTheInvocationId(): void
+    {
+        $parser = new ResponseParser(new DhlErrorMapper());
+        $factory = new Psr17Factory();
+        $response = $factory->createResponse(429)
+            ->withHeader('Retry-After', '30')
+            ->withHeader('Invocation-Id', 'abc-123')
+            ->withBody($factory->createStream('{}'));
+
+        try {
+            $parser->parse($response);
+            self::fail('Expected DhlRateLimitException');
+        } catch (DhlRateLimitException $e) {
+            self::assertSame(30, $e->retryAfter);
+            self::assertSame('abc-123', $e->invocationId);
+        }
     }
 
     public function testParsesRetryAfterIntegerSecondsOn429(): void

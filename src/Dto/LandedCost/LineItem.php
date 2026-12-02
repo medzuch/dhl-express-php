@@ -16,18 +16,14 @@ use Medzuch\DhlExpress\ValueObject\CurrencyCode;
  * Required fields per the OpenAPI spec: `number`, `quantity`,
  * `unitPrice`, `unitPriceCurrencyCode`, `manufacturerCountry`.
  * Optional fields cover commodity classification, weight,
- * brand/category, and the requested tariff-rate type.
- *
- * Less commonly used arrays (`goodsCharacteristics`,
- * `additionalQuantityDefinitions`) are accepted as raw arrays so the
- * DTO surface stays compact; we'll fan them out into typed children
- * when a concrete consumer surfaces.
+ * brand/category, goods characteristics, additional quantity
+ * definitions, and the requested tariff-rate type.
  */
 final readonly class LineItem
 {
     /**
-     * @param list<array<string, mixed>> $goodsCharacteristics
-     * @param list<array<string, mixed>> $additionalQuantityDefinitions
+     * @param list<GoodsCharacteristic>          $goodsCharacteristics
+     * @param list<AdditionalQuantityDefinition> $additionalQuantityDefinitions
      */
     public function __construct(
         public int $number,
@@ -99,10 +95,16 @@ final readonly class LineItem
             $payload['brand'] = $this->brand;
         }
         if ($this->goodsCharacteristics !== []) {
-            $payload['goodsCharacteristics'] = $this->goodsCharacteristics;
+            $payload['goodsCharacteristics'] = array_map(
+                static fn (GoodsCharacteristic $characteristic): array => $characteristic->toArray(),
+                $this->goodsCharacteristics,
+            );
         }
         if ($this->additionalQuantityDefinitions !== []) {
-            $payload['additionalQuantityDefinitions'] = $this->additionalQuantityDefinitions;
+            $payload['additionalQuantityDefinitions'] = array_map(
+                static fn (AdditionalQuantityDefinition $definition): array => $definition->toArray(),
+                $this->additionalQuantityDefinitions,
+            );
         }
         if ($this->estimatedTariffRateType !== null) {
             $payload['estimatedTariffRateType'] = $this->estimatedTariffRateType->value;

@@ -7,6 +7,41 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ---
 
+## [Unreleased]
+
+### Added
+
+Responses now expose the 3.4.0 fields the library used to drop, including data it explicitly requested (per-event GMT offsets, rate estimates, estimated delivery dates, piece-level tracking). Absent fields are `null` or `[]`; hydration never throws.
+
+- **Tracking:** `TrackingResponse` gains the shipment timestamp, product code, shipper and receiver (`TrackingParty`: name, postal address, service areas), total weight and unit, shipper references, number of pieces, estimated delivery date, child shipment numbers, controlled-access data codes and `pieces` (`TrackedPiece`, with its own events, weights, dimensions and references). `ShipmentEvent` gains `gmtOffset`, `serviceAreas` and `signedBy`. Reference type codes map with `tryFrom()` and keep DHL's string (`TrackingReference::$rawTypeCode`), so retired codes such as `AAO` still hydrate. Hydration moved to `TrackingResponseHydrator`.
+- **Create Shipment:** `CreateShipmentResponse` gains `warnings`, `url`, `onDemandDeliveryURL`, `estimatedDeliveryDate`, `shipmentCharges` (`ShipmentCharge` with a `ShipmentChargeBreakdown`), `barcodeInfo` (`BarcodeInfo`, `TrackingNumberBarcode`) and `shipmentDetails` (`ShipmentDetail`: service areas, routing code and data ID, delivery codes, product short name, `ValueAddedServiceDetail`s and `PickupDetails`).
+- **Rates and landed cost:** `QuotedProduct` gains `serviceCodeMutuallyExclusiveGroups`, `serviceCodeDependencyRuleGroups` and `pricingDate`.
+- **Products:** `Product` gains `weight`, `breakdown` (`ProductBreakdown`), `pickupCapabilities`, `deliveryCapabilities` and both service rule groups. Hydration moved to `ProductsResponseHydrator`.
+- **Service points:** `ServicePoint` gains `capabilities`, `contactDetails`, `shipmentLimitations`, `pieceLimitations`, `chargeCode`, holiday open and closed periods, `timeZone`, `workWeekStart`, `locatedAt` and `capacityStatus`. Marketing fields (`promotion`, `partner`, `translations`, map settings) are deliberately not modelled.
+- Shared response DTOs `Dto\Common\ServiceArea`, `Dimensions` and `Measurement`.
+- `DhlApiException::$invocationId`: the `Invocation-Id` response header of a failed call (`null` when absent), which DHL support asks for. `DhlErrorMapper::map()` takes it as a new optional argument.
+
+### Changed
+
+- **BREAKING** `InvoiceApi::uploadInvoiceData()` returns `UploadInvoiceDataResponse` (`status`, `warnings`) instead of `void`. `ShipmentApi::uploadInvoiceData()` still returns nothing, because DHL's per-shipment 200 has no body.
+- **BREAKING** `QuotedProduct::$pickupCapabilities` is a typed `?PickupCapability` instead of `?array<string, mixed>`.
+- **BREAKING** `QuotedProduct::$rawItems` (`list<array<string, mixed>>`) is replaced by `QuotedProduct::$items` (`list<LandedCostItem>`), each with its `number` and a typed `breakdown`.
+- **BREAKING** `BreakdownDetail::$priceBreakdown` is `list<PriceBreakdownDetail>` instead of `list<array<string, mixed>>`.
+- **BREAKING** `Product::$networkTypeCode` is `?RateNetworkTypeCode` instead of `string`, with DHL's string in the new `Product::$rawNetworkTypeCode` (the `QuotedProduct` pattern). The new parameter follows `networkTypeCode`, so code that constructs `Product` positionally must add it.
+- **BREAKING** `LandedCost\LineItem` takes `goodsCharacteristics` as `list<GoodsCharacteristic>` and `additionalQuantityDefinitions` as `list<AdditionalQuantityDefinition>` instead of raw arrays. Both validate the 3.4.0 field lengths (`InvalidArgumentException`).
+- The Composer dist no longer ships `composer.lock`, `.gitattributes` or `.gitignore`.
+
+### Migrating from 0.4.x
+
+- **`InvoiceApi::uploadInvoiceData()`:** calls that ignore the return value keep working. Read `$result->status` and `$result->warnings` for DHL's outcome; code that declared the call's type as `void` (e.g. in a mock or wrapper) needs updating.
+- **`QuotedProduct::$pickupCapabilities`:** replace array reads with properties, e.g. `$product->pickupCapabilities['localCutoffDateAndTime']` becomes `$product->pickupCapabilities?->localCutoffDateAndTime`. The property names match DHL's keys.
+- **`QuotedProduct::$rawItems`:** read `$product->items` instead; `$item['number']` becomes `$item->number` and `$item['breakdown']` becomes `$item->breakdown` (a `list<BreakdownDetail>`).
+- **`BreakdownDetail::$priceBreakdown`:** `$row['rate']` becomes `$row->rate`; likewise `priceType`, `typeCode`, `price` and `basePrice`.
+- **`Product::$networkTypeCode`:** compare with the enum (`=== RateNetworkTypeCode::TD`), or read `$product->rawNetworkTypeCode` where you need the string.
+- **`LandedCost\LineItem`:** pass `[new GoodsCharacteristic(typeCode: 'IMPORTER', value: 'Registered')]` instead of `[['typeCode' => 'IMPORTER', 'value' => 'Registered']]`, and `[new AdditionalQuantityDefinition(typeCode: 'DPR', amount: 2)]` instead of `[['typeCode' => 'DPR', 'amount' => 2]]`.
+
+---
+
 ## [0.4.0] — 2026-12-02
 
 ### Highlights

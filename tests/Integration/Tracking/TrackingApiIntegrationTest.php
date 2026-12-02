@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Medzuch\DhlExpress\Tests\Integration\Tracking;
 
 use Medzuch\DhlExpress\Dto\Tracking\TrackingResponse;
+use Medzuch\DhlExpress\Enum\TrackingLevelOfDetail;
 use Medzuch\DhlExpress\Exception\DhlNotFoundException;
 use Medzuch\DhlExpress\Tests\Integration\IntegrationTestCase;
 use Medzuch\DhlExpress\ValueObject\TrackingNumber;
@@ -41,6 +42,38 @@ final class TrackingApiIntegrationTest extends IntegrationTestCase
         self::assertInstanceOf(TrackingResponse::class, $response);
         self::assertSame(self::KNOWN_TEST_WAYBILL, $response->shipmentTrackingNumber);
         self::assertNotSame('', $response->status);
+    }
+
+    public function testHydratesShipmentDetailsPiecesAndEventOffsets(): void
+    {
+        $client = $this->makeClient();
+
+        $response = $client->tracking()->getByTrackingNumber(
+            new TrackingNumber(self::KNOWN_TEST_WAYBILL),
+            levelOfDetail: TrackingLevelOfDetail::All,
+            requestGMTOffsetPerEvent: true,
+        );
+
+        self::assertNotNull($response->productCode);
+        self::assertNotNull($response->shipmentTimestamp);
+        self::assertNotNull($response->totalWeight);
+        self::assertGreaterThan(0.0, $response->totalWeight);
+        self::assertNotNull($response->unitOfMeasurements);
+        self::assertNotNull($response->shipperDetails);
+        self::assertNotNull($response->receiverDetails);
+
+        self::assertNotSame([], $response->events);
+        foreach ($response->events as $event) {
+            self::assertNotNull($event->gmtOffset, 'requestGMTOffsetPerEvent should give every event an offset');
+            self::assertMatchesRegularExpression('/^[+-]\d{2}:\d{2}$/', $event->gmtOffset);
+        }
+        self::assertNotSame([], $response->events[0]->serviceAreas);
+
+        self::assertNotSame([], $response->pieces, 'levelOfDetail=all should return pieces');
+        foreach ($response->pieces as $piece) {
+            self::assertNotNull($piece->trackingNumber);
+            self::assertNotSame([], $piece->events);
+        }
     }
 
     public function testRaisesNotFoundForUnknownWaybill(): void

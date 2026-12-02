@@ -8,6 +8,8 @@ use Medzuch\DhlExpress\Builder\LandedCostRequestBuilder;
 use Medzuch\DhlExpress\Dto\Common\Account;
 use Medzuch\DhlExpress\Dto\Common\RateAddress;
 use Medzuch\DhlExpress\Dto\Common\RatePackage;
+use Medzuch\DhlExpress\Dto\LandedCost\AdditionalQuantityDefinition;
+use Medzuch\DhlExpress\Dto\LandedCost\GoodsCharacteristic;
 use Medzuch\DhlExpress\Dto\LandedCost\LineItem;
 use Medzuch\DhlExpress\Enum\AccountTypeCode;
 use Medzuch\DhlExpress\Enum\UnitSystem;
@@ -30,6 +32,48 @@ final class LandedCostRequestBuilderTest extends TestCase
         self::assertSame('AUD', $request->currencyCode->value);
         self::assertCount(1, $request->packages);
         self::assertCount(1, $request->items);
+    }
+
+    public function testLineItemSerializesTypedGoodsCharacteristicsAndQuantities(): void
+    {
+        $item = new LineItem(
+            number: 1,
+            quantity: 2.0,
+            unitPrice: 120.0,
+            unitPriceCurrencyCode: new CurrencyCode('AUD'),
+            manufacturerCountry: new CountryCode('CN'),
+            goodsCharacteristics: [
+                new GoodsCharacteristic(typeCode: 'IMPORTER', value: 'Registered'),
+                new GoodsCharacteristic(typeCode: 'MATERIAL', value: 'Cotton'),
+            ],
+            additionalQuantityDefinitions: [new AdditionalQuantityDefinition(typeCode: 'DPR', amount: 2.0)],
+        );
+
+        $payload = $this->minimalBuilder()->withLineItem($item)->build()->toArray();
+
+        self::assertIsArray($payload['items']);
+        self::assertIsArray($payload['items'][1]);
+        self::assertSame(
+            [
+                ['typeCode' => 'IMPORTER', 'value' => 'Registered'],
+                ['typeCode' => 'MATERIAL', 'value' => 'Cotton'],
+            ],
+            $payload['items'][1]['goodsCharacteristics'],
+        );
+        self::assertSame(
+            [['typeCode' => 'DPR', 'amount' => 2.0]],
+            $payload['items'][1]['additionalQuantityDefinitions'],
+        );
+    }
+
+    public function testLineItemOmitsEmptyGoodsCharacteristicsAndQuantities(): void
+    {
+        $payload = $this->minimalBuilder()->build()->toArray();
+
+        self::assertIsArray($payload['items']);
+        self::assertIsArray($payload['items'][0]);
+        self::assertArrayNotHasKey('goodsCharacteristics', $payload['items'][0]);
+        self::assertArrayNotHasKey('additionalQuantityDefinitions', $payload['items'][0]);
     }
 
     public function testRequiresAtLeastOneShipperAccount(): void

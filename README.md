@@ -85,7 +85,51 @@ foreach ($response->events as $event) {
 }
 ```
 
-> Use `tracking()->getMany(...)` to track up to 200 shipments in a single call. It returns a `list<TrackingResponse>` with the same flat shape per entry.
+> Use `tracking()->getMany(...)` to track up to 200 shipments in a single call. It returns a `list<TrackingResponse>` with the same shape per entry.
+
+#### Pieces, GMT offsets and shipment details
+
+Ask for piece-level detail and per-event GMT offsets, and the response carries each piece with its own events. Shipment details DHL returns (product code, weight, shipper and receiver, references, estimated delivery date) are typed too; anything DHL omits is `null` or `[]`.
+
+```php
+use Medzuch\DhlExpress\Enum\TrackingLevelOfDetail;
+use Medzuch\DhlExpress\ValueObject\TrackingNumber;
+
+$response = $client->tracking()->getByTrackingNumber(
+    new TrackingNumber('1234567890'),
+    levelOfDetail: TrackingLevelOfDetail::All,
+    requestGMTOffsetPerEvent: true,
+);
+
+echo sprintf(
+    'Product %s, %s pieces, %s %s, due %s' . PHP_EOL,
+    $response->productCode ?? '-',
+    $response->numberOfPieces ?? '-',
+    $response->totalWeight ?? '-',
+    $response->unitOfMeasurements ?? '',
+    $response->estimatedDeliveryDate ?? 'unknown',
+);
+
+foreach ($response->pieces as $piece) {
+    echo 'Piece ' . ($piece->trackingNumber ?? '?') . PHP_EOL;
+
+    foreach ($piece->events as $event) {
+        echo sprintf(
+            '  [%s %s %s] %s%s' . PHP_EOL,
+            $event->date,
+            $event->time,
+            $event->gmtOffset ?? '',
+            $event->description,
+            $event->signedBy !== null ? ' — signed by ' . $event->signedBy : '',
+        );
+    }
+}
+
+foreach ($response->shipperReferences as $reference) {
+    // typeCode is null for codes DHL has retired; rawTypeCode keeps DHL's string.
+    echo $reference->value . ' (' . ($reference->rawTypeCode ?? 'no type') . ')' . PHP_EOL;
+}
+```
 
 ### Get Shipping Rates
 
@@ -373,11 +417,15 @@ try {
 } catch (DhlApiException $e) {
     // Any other DHL-side error (5xx, auth failure, etc.)
     echo 'API error: ' . $e->getMessage() . PHP_EOL;
+    // DHL support asks for this ID when investigating a failed call
+    echo 'Invocation-Id: ' . ($e->invocationId ?? 'n/a') . PHP_EOL;
 } catch (DhlNetworkException $e) {
     // Transport-level failure (DNS, timeout, SSL)
     echo 'Network error: ' . $e->getMessage() . PHP_EOL;
 }
 ```
+
+Every `DhlApiException` carries DHL's `Invocation-Id` response header as `$e->invocationId` (or `null` when DHL didn't send one). Include it when you contact DHL support.
 
 ---
 
