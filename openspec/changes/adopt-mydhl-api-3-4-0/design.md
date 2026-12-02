@@ -9,7 +9,7 @@ See proposal.md (Why). The current state that shapes the approach:
 - `CreateShipmentBuilder` holds a single `?ExportDeclaration`. It enforces customs rules at `build()` (declarable ⇒ declaration, DDP ⇒ `DutiesTaxes` account, declared value = Σ price × quantity) and reports every violation in one `InvalidRequestException`.
 - `Content` requires `Incoterm $incoterm`. `ParentShipment` and `OnDemandDelivery` carry fields 3.4.0 deleted. `LineItemWeight` allows both values to be null.
 - `ClientConfig::$xVersion` defaults to `'3.2.0'`.
-- Enums are generated from `dhl_reference_data.xlsx` (3.2.2 era). DHL has since published `ExpressReferenceData_2026-10-25.xlsx` and the 3.4.0 reference data guide. These add codes (service codes, `FSR`, `AKO`, `MF`, `SRV`, `A08`/`H8`) and retire many reference, package and document type codes. The 3.4.0 OpenAPI enums match the new workbook, apart from `CE1` and `AAJ`.
+- Enums are generated from `dhl_reference_data.xlsx` (3.2.2 era). DHL has since published `ExpressReferenceData_2026-10-25.xlsx` and the 3.4.0 reference data guide. These add codes (service codes, `FSR`, `AKO`, `MF`, `SRV`, `A08`/`H8`) and retire many reference, package and document type codes. The 3.4.0 OpenAPI enums do not all match the new workbook. Besides `CE1` and package `AAJ`, they differ on invoice reference types (the spec lists 44, the workbook 20), line-item reference types (`AAM`, `INB`) and customs document types (`ATR`, `CHD`, `CHP`, `CP2`, `HLC` in the spec only; `APP`, `EDC`, `FSP`, `IMP`, `MFD`, `PPY` in the workbook only). D8 resolves each one.
 
 ## Goals / Non-Goals
 
@@ -85,11 +85,16 @@ Retired codes are **removed**, not deprecated. Three sources agree that they are
 
 *Alternative considered:* keeping the cases with `@deprecated`. This was rejected because PHP enums cannot emit runtime deprecation notices, so the cases would fail silently at DHL rather than at compile or analysis time.
 
-**Majority rule for disagreements.** If two of the three current sources list a code, it is kept, with a docblock naming the sources:
+**Majority rule for disagreements.** If two of the three current sources list a code, it is kept, with a docblock naming the sources. If only one source lists it, it is left out:
 - `CE1` is in the spec and the PDF but not the workbook.
 - Package reference `AAJ` is in the workbook and the PDF but not the spec.
+- `InvoiceReferenceTypeCode`: 25 codes (`AAM`, `ABT`, `BOL`, `HWB`, `SID`, `SS`, …) are in the spec and the PDF but not the workbook, and are added. `AKO`, `SME` and `USM` are in the workbook and the spec but not the PDF, and are kept. `INB` is only in the workbook and is removed; the spec and the PDF list it at the line-item level.
+- `LineItemReferenceTypeCode`: `AAM` and `INB` are in the spec and the PDF but not the workbook, and are added.
+- `CustomsDocumentTypeCode`: `ATR`, `CHD`, `CHP`, `CP2` and `HLC` are in the spec and the PDF, and are added. `APP`, `EDC`, `FSP`, `IMP`, `MFD` and `PPY` are only in the workbook, and are removed.
 
-**Response-side tolerance.** Retired codes can still appear in responses, such as tracking `shipperReferences` for older shipments. Hydrators therefore never call `::from()` on these enums. They use `tryFrom()` plus a raw string. Change `complete-response-hydration` D3 already plans this.
+The result for these three enums is exactly the 3.4.0 OpenAPI enum. `tools/check-enums-against-workbook.php` compares only against the workbook, so it records these decisions in `KEPT_BY_MAJORITY` and `DROPPED_BY_MAJORITY`.
+
+**Response-side tolerance.** Retired codes can still appear in responses, such as tracking `shipperReferences` for older shipments. Today no hydrator maps these codes onto the enums; tracking keeps them as raw strings, so a retired code cannot break hydration. When `complete-response-hydration` adds typed reference codes, it uses `tryFrom()` plus a raw string (its D3).
 
 **Not adopted.** Error 7185 references `areMultipleInvoiceDataSetsToBeUploadedLater`, which the 3.4.0 OpenAPI spec does not define. Request shapes come from the spec, so the field is not added.
 

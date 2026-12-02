@@ -11,8 +11,10 @@ namespace Medzuch\DhlExpress\Enum;
  * `ExpressReferenceData_2026-10-25.xlsx` (16 unique codes). The backing value is
  * the exact wire code. The 47 codes the 2026-10-25 workbook retired
  * (e.g. `AAO`, `BOL`, `HWB`, `MR1`–`MR6`) are rejected by the live
- * API with error 7021 and are no longer modelled; responses may still
- * carry them for older shipments, so hydrators use `tryFrom()`.
+ * API with error 7021 and are no longer modelled. Responses may still
+ * carry them for older shipments; tracking keeps response reference
+ * codes as raw strings and never maps them onto this enum, so a
+ * retired code cannot break hydration.
  *
  * Used in shipment creation and add-piece requests to associate
  * external reference numbers (PO numbers, RMA numbers, BOLs, etc.)

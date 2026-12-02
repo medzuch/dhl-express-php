@@ -9,7 +9,9 @@ use Medzuch\DhlExpress\Enum\ExportReasonType;
 /**
  * A single line item within an export declaration.
  *
- * Required fields: `number` (1–1000), `description` (max 512 chars),
+ * Required fields: `number` (1–1000; Create Shipment allows only up to
+ * 999, see {@see ExportDeclaration::createShipmentErrors()}),
+ * `description` (max 512 chars),
  * `price` (min 0), `quantity`, `manufacturerCountry` (2-char ISO),
  * `weight`.
  *
@@ -41,6 +43,9 @@ final readonly class ExportLineItem
         public ?float $preCalculatedLineItemTotalValue = null,
         public array $additionalInformation = [],
     ) {
+        if ($number < 1 || $number > 1000) {
+            throw new \InvalidArgumentException(sprintf('ExportLineItem number must be 1–1000; got %d.', $number));
+        }
         if (count($additionalInformation) > 8) {
             throw new \InvalidArgumentException(
                 'ExportLineItem additionalInformation accepts at most 8 entries.',

@@ -56,7 +56,7 @@ All implementation tasks follow TDD per CLAUDE.md: write the failing test first,
   - Sandbox findings (2026-10-28, `x-version: 3.4.0`): the integration suite ran 21 tests, with 19 passing.
     - Both tracking tests got HTTP 500 "999: Process failure". The same call fails identically with `x-version: 3.2.0`, so this is a sandbox outage, not this change.
     - Create Shipment (customs-declarable, one declaration, `validateDataOnly`) got business error 8009: the account is not import-enabled. Because this is not a 422 schema error, the 3.4.0 payload passed DHL's schema validation.
-    - Upload Invoice Data got 7115: this username is not allowed to upload invoice data. That is an account permission and needs DHL to enable it. Both upload payloads validate against the 3.4.0 schemas in unit tests.
+    - Upload Invoice Data got 7115: this username is not allowed to upload invoice data. That is an account permission and needs DHL to enable it. Both upload payloads were checked by hand against the 3.4.0 schemas; the unit tests assert their shape but do not validate them against the spec.
     - Create + Cancel Pickup succeeded, and `cancel()` returned `message: "Successfully cancelled"` with the `instance` path.
     - The existing pickup integration tests omit package dimensions. The sandbox rejects that with 422, and the tests swallow the error. This is a pre-existing gap, out of scope here.
 

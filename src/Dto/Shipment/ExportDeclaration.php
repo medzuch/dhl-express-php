@@ -12,7 +12,9 @@ use Medzuch\DhlExpress\Enum\ShipmentPurpose;
  * Export declaration on a shipment content block or an invoice-data
  * upload.
  *
- * `lineItems` (1–1000 items) and `invoice` are required. MyDHL API
+ * `lineItems` (1–1000 items) and `invoice` are required; Create
+ * Shipment allows only up to 999 line items numbered up to 999 (see
+ * {@see self::createShipmentErrors()}). MyDHL API
  * 3.4.0 also requires an `incoterm` on every declaration on the wire;
  * it is nullable here only so
  * {@see \Medzuch\DhlExpress\Builder\CreateShipmentBuilder::build()}
@@ -32,6 +34,12 @@ use Medzuch\DhlExpress\Enum\ShipmentPurpose;
  */
 final readonly class ExportDeclaration
 {
+    /** Invoice-data upload limit on line items and line-item numbers. */
+    private const MAX_LINE_ITEMS = 1000;
+
+    /** Create Shipment limit on line items and line-item numbers. */
+    private const MAX_CREATE_SHIPMENT_LINE_ITEMS = 999;
+
     /**
      * @param list<ExportLineItem>          $lineItems
      * @param list<ExportRemark>            $remarks
@@ -56,6 +64,14 @@ final readonly class ExportDeclaration
         public ?string $packageMarks = null,
         public ?string $payerVATNumber = null,
     ) {
+        $lineItemCount = count($lineItems);
+        if ($lineItemCount < 1 || $lineItemCount > self::MAX_LINE_ITEMS) {
+            throw new \InvalidArgumentException(sprintf(
+                'ExportDeclaration lineItems must contain 1–%d items; got %d.',
+                self::MAX_LINE_ITEMS,
+                $lineItemCount,
+            ));
+        }
         if ($exportReason !== null && (strlen($exportReason) < 1 || strlen($exportReason) > 30)) {
             throw new \InvalidArgumentException('ExportDeclaration exportReason must be 1–30 characters.');
         }
@@ -88,6 +104,29 @@ final readonly class ExportDeclaration
             packageMarks: $this->packageMarks,
             payerVATNumber: $this->payerVATNumber,
         );
+    }
+
+    /**
+     * Field paths (relative to this declaration) that make it invalid for
+     * the Create Shipment schema, which allows at most 999 line items,
+     * each numbered 1–999 (the invoice-data uploads allow 1000).
+     *
+     * @return list<string>
+     */
+    public function createShipmentErrors(): array
+    {
+        $errors = [];
+
+        if (count($this->lineItems) > self::MAX_CREATE_SHIPMENT_LINE_ITEMS) {
+            $errors[] = 'lineItems';
+        }
+        foreach ($this->lineItems as $index => $item) {
+            if ($item->number > self::MAX_CREATE_SHIPMENT_LINE_ITEMS) {
+                $errors[] = "lineItems[{$index}].number";
+            }
+        }
+
+        return $errors;
     }
 
     /**

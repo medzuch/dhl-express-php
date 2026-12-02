@@ -37,6 +37,14 @@ final class ExportDeclarationTest extends TestCase
         );
     }
 
+    /**
+     * @return list<ExportLineItem>
+     */
+    private function makeLineItems(int $count): array
+    {
+        return array_map(fn (int $number): ExportLineItem => $this->makeLineItem($number), range(1, $count));
+    }
+
     private function makeInvoice(string $number = 'INV-001'): ExportInvoice
     {
         return new ExportInvoice(
@@ -134,6 +142,36 @@ final class ExportDeclarationTest extends TestCase
             invoice: $this->makeInvoice(),
             declarationNotes: array_fill(0, 4, new DeclarationNote('note')),
         );
+    }
+
+    public function testDeclarationWithoutLineItemsIsRejected(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('lineItems');
+
+        new ExportDeclaration(lineItems: [], invoice: $this->makeInvoice());
+    }
+
+    public function testDeclarationWithMoreThanOneThousandLineItemsIsRejected(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('lineItems');
+
+        new ExportDeclaration(lineItems: array_fill(0, 1001, $this->makeLineItem()), invoice: $this->makeInvoice());
+    }
+
+    public function testDeclarationWithinCreateShipmentLimitsHasNoCreateShipmentErrors(): void
+    {
+        $declaration = new ExportDeclaration(lineItems: $this->makeLineItems(999), invoice: $this->makeInvoice());
+
+        self::assertSame([], $declaration->createShipmentErrors());
+    }
+
+    public function testCreateShipmentErrorsNameTheLineItemCountAndNumbersAbove999(): void
+    {
+        $declaration = new ExportDeclaration(lineItems: $this->makeLineItems(1000), invoice: $this->makeInvoice());
+
+        self::assertSame(['lineItems', 'lineItems[999].number'], $declaration->createShipmentErrors());
     }
 
     public function testShipmentShapeNeverContainsInvoiceFunction(): void

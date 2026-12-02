@@ -22,7 +22,7 @@ Each typed code field backed by a reference-data sheet SHALL accept exactly the 
 - **THEN** the value is accepted and serialized unchanged
 
 ### Requirement: Disagreements between DHL sources are settled by majority
-When the workbook, the current OpenAPI spec and the current reference data guide disagree on a code, the library SHALL accept the code if at least two of the three list it. Each such code SHALL carry a source note in its docblock.
+When the workbook, the current OpenAPI spec and the current reference data guide disagree on a code, the library SHALL accept the code if at least two of the three list it, and SHALL NOT accept a code that only one of them lists. Each accepted code that not all three list SHALL carry a source note in its docblock.
 
 #### Scenario: CE1 package type
 - **WHEN** the OpenAPI spec and the reference guide list package type `CE1` but the workbook does not
@@ -31,6 +31,14 @@ When the workbook, the current OpenAPI spec and the current reference data guide
 #### Scenario: AAJ package reference
 - **WHEN** the workbook and the reference guide list package reference type `AAJ` but the OpenAPI spec does not
 - **THEN** package reference type `AAJ` is accepted
+
+#### Scenario: Invoice reference listed by the spec and the guide
+- **WHEN** the OpenAPI spec and the reference guide list invoice reference type `BOL` but the workbook does not
+- **THEN** invoice reference type `BOL` is accepted
+
+#### Scenario: Code listed only by the workbook
+- **WHEN** only the workbook lists customs document type `IMP` and invoice reference type `INB`
+- **THEN** neither is accepted
 
 ### Requirement: Registration number type accepts FSR
 Registration numbers SHALL accept type code `FSR` (Food Safety Registration) for every customer role that carries registration numbers.

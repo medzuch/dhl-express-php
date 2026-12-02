@@ -17,3 +17,6 @@
 /examples       export-ignore
 /tools          export-ignore
 /docs           export-ignore
+/specs          export-ignore
+/openspec       export-ignore
+/.claude        export-ignore

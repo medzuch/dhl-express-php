@@ -11,6 +11,7 @@ use Medzuch\DhlExpress\Dto\Shipment\LineItemWeight;
 use Medzuch\DhlExpress\Enum\CommodityCodeType;
 use Medzuch\DhlExpress\Enum\ExportReasonType;
 use Medzuch\DhlExpress\Enum\LineItemQuantityUnit;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class ExportLineItemTest extends TestCase
@@ -103,6 +104,42 @@ final class ExportLineItemTest extends TestCase
         $this->expectExceptionMessage('additionalInformation');
 
         $this->itemWithAdditionalInformation(array_fill(0, 9, 'info'));
+    }
+
+    /**
+     * @return iterable<string, array{int}>
+     */
+    public static function outOfRangeNumbers(): iterable
+    {
+        yield 'zero' => [0];
+        yield 'negative' => [-1];
+        yield 'above the invoice-data upload maximum' => [1001];
+    }
+
+    #[DataProvider('outOfRangeNumbers')]
+    public function testNumberOutsideOneToOneThousandIsRejected(int $number): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('number');
+
+        $this->itemNumbered($number);
+    }
+
+    public function testNumberOneThousandIsAccepted(): void
+    {
+        self::assertSame(1000, $this->itemNumbered(1000)->number);
+    }
+
+    private function itemNumbered(int $number): ExportLineItem
+    {
+        return new ExportLineItem(
+            number: $number,
+            description: 'Test product',
+            price: 100.00,
+            quantity: new LineItemQuantity(5, LineItemQuantityUnit::PCS),
+            manufacturerCountry: 'CZ',
+            weight: new LineItemWeight(netValue: 1.0),
+        );
     }
 
     /**

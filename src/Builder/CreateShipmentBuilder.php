@@ -53,7 +53,10 @@ use Medzuch\DhlExpress\Exception\InvalidRequestException;
  * - Each export declaration without its own incoterm inherits the
  *   shipment-level incoterm; a declaration with neither is rejected.
  * - Invoice numbers must be unique across export declarations (DHL 7188).
- * - Content description must not be empty or only whitespace/pipes (DHL 7191).
+ * - Content description must not be empty or only whitespace/pipes (DHL 7191),
+ *   must not start with whitespace, and is at most 70 characters.
+ * - Each export declaration fits the Create Shipment line-item limits
+ *   (≤ 999 line items, each numbered ≤ 999).
  * - DG VAS code present ⇒ `dangerousGoods` block required.
  * - Insurance VAS (`II`) ⇒ `declaredValue` required.
  * - DDP incoterm (shipment-level or on any declaration) ⇒ at least one
@@ -482,11 +485,24 @@ final class CreateShipmentBuilder
         }
         if ($contentDescription === null) {
             $errors[] = ['field' => 'content.description', 'message' => 'content description is required'];
-        } elseif (preg_match('/^[\s|]*$/', $contentDescription) === 1) {
+        } elseif (preg_match('/^[\s|]*$/u', $contentDescription) === 1) {
             $errors[] = [
                 'field' => 'content.description',
                 'message' => 'content description must not be empty or consist only of whitespace and "|" characters',
             ];
+        } else {
+            if (preg_match('/^\s/u', $contentDescription) === 1) {
+                $errors[] = [
+                    'field' => 'content.description',
+                    'message' => 'content description must not start with whitespace',
+                ];
+            }
+            if (preg_match('/^.{71}/su', $contentDescription) === 1) {
+                $errors[] = [
+                    'field' => 'content.description',
+                    'message' => 'content description must be at most 70 characters',
+                ];
+            }
         }
         if ($unitOfMeasurement === null) {
             $errors[] = ['field' => 'unitOfMeasurement', 'message' => 'unitOfMeasurement is required'];
@@ -546,6 +562,15 @@ final class CreateShipmentBuilder
                 }
             }
             $exportDeclarations[] = $declaration;
+
+            foreach ($declaration->createShipmentErrors() as $field) {
+                $errors[] = [
+                    'field' => "content.exportDeclarations[{$index}].{$field}",
+                    'message' => $field === 'lineItems'
+                        ? 'at most 999 line items allowed per export declaration'
+                        : 'line-item number must be at most 999',
+                ];
+            }
 
             $invoiceNumber = $declaration->invoice->number;
             if (isset($seenInvoiceNumbers[$invoiceNumber])) {
@@ -703,11 +728,10 @@ final class CreateShipmentBuilder
             throw new InvalidRequestException($errors);
         }
 
-        // PHPStan narrowing — the validation block above proves these are non-null
-        // (it narrows $shipper on its own through the error-flow analysis but not
-        // these locals).
+        // PHPStan narrowing — the validation block above proves these are non-null.
         if (
-            $receiver === null
+            $shipper === null
+            || $receiver === null
             || $plannedShippingDateAndTime === null
             || $productCode === null
             || $pickup === null

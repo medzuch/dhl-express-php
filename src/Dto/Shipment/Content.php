@@ -24,6 +24,15 @@ use Medzuch\DhlExpress\Enum\UnitSystem;
  *
  * `dimensionUnitOfMeasurement` lets package dimensions use a different
  * unit system from the weights (`unitOfMeasurement`).
+ *
+ * The constructor enforces the Create Shipment schema rules that do not
+ * depend on the rest of the request:
+ * - `description` is 1–70 characters, does not start with whitespace,
+ *   and is not made only of whitespace and `|` characters (DHL 7191).
+ * - Every export declaration has an incoterm of its own or inherits
+ *   `incoterm`; {@see self::toArray()} fills inherited ones in.
+ * - Every export declaration fits the Create Shipment line-item limits
+ *   ({@see ExportDeclaration::createShipmentErrors()}).
  */
 final readonly class Content
 {
@@ -44,6 +53,37 @@ final readonly class Content
         public ?string $USFilingTypeValue = null,
         public ?UnitSystem $dimensionUnitOfMeasurement = null,
     ) {
+        if (preg_match('/^[\s|]*$/u', $description) === 1) {
+            throw new \InvalidArgumentException(
+                'Content description must not be empty or consist only of whitespace and "|" characters.',
+            );
+        }
+        if (preg_match('/^\s/u', $description) === 1) {
+            throw new \InvalidArgumentException('Content description must not start with whitespace.');
+        }
+        if (preg_match('/^.{71}/su', $description) === 1) {
+            throw new \InvalidArgumentException('Content description must be at most 70 characters.');
+        }
+
+        foreach ($exportDeclarations as $index => $declaration) {
+            if ($declaration->incoterm === null && $incoterm === null) {
+                throw new \InvalidArgumentException(sprintf(
+                    'Content exportDeclarations[%d].incoterm is required when the content has no incoterm.',
+                    $index,
+                ));
+            }
+            $errors = $declaration->createShipmentErrors();
+            if ($errors !== []) {
+                throw new \InvalidArgumentException(sprintf(
+                    'Content exportDeclarations[%1$d] exceeds the Create Shipment limits: %2$s.',
+                    $index,
+                    implode(', ', array_map(
+                        static fn (string $field): string => "exportDeclarations[{$index}].{$field}",
+                        $errors,
+                    )),
+                ));
+            }
+        }
     }
 
     /**
@@ -75,8 +115,13 @@ final readonly class Content
             $payload['declaredValueCurrency'] = $this->declaredValueCurrency;
         }
         if ($this->exportDeclarations !== []) {
+            $incoterm = $this->incoterm;
             $payload['exportDeclarations'] = array_map(
-                static fn (ExportDeclaration $declaration): array => $declaration->toArray(),
+                static fn (ExportDeclaration $declaration): array => (
+                    $declaration->incoterm === null && $incoterm !== null
+                        ? $declaration->withIncoterm($incoterm)
+                        : $declaration
+                )->toArray(),
                 $this->exportDeclarations,
             );
         }

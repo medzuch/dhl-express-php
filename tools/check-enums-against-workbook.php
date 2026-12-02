@@ -12,8 +12,12 @@ declare(strict_types=1);
  *     php tools/check-enums-against-workbook.php [path/to/workbook.xlsx]
  *
  * Exits 0 when every enum matches its sheet (apart from the codes
- * kept under the two-of-three-sources rule, see KEPT_BY_MAJORITY),
- * 1 when any difference is found. Needs only ext-zlib and ext-dom;
+ * decided by the two-of-three-sources rule, see KEPT_BY_MAJORITY and
+ * DROPPED_BY_MAJORITY), 1 when any difference is found.
+ *
+ * Only the workbook is compared. Disagreements with the OpenAPI spec
+ * or the reference data guide are recorded by hand in the two lists
+ * below, so re-check them against those sources when either changes. Needs only ext-zlib and ext-dom;
  * the xlsx container is read with a minimal built-in zip reader so
  * ext-zip is not required.
  *
@@ -54,7 +58,23 @@ const ENUM_SHEETS = [
  * because the OpenAPI spec and the reference data guide both do.
  */
 const KEPT_BY_MAJORITY = [
+    Enum\CustomsDocumentTypeCode::class => ['ATR', 'CHD', 'CHP', 'CP2', 'HLC'],
+    Enum\InvoiceReferenceTypeCode::class => [
+        'AAM', 'ABT', 'ADA', 'AFD', 'ANT', 'BKN', 'BOL', 'CDN', 'COD',
+        'DSC', 'FF', 'FN', 'HWB', 'IBC', 'IPP', 'LLR', 'MAB', 'MWB',
+        'OBC', 'PD', 'PRN', 'RTL', 'SID', 'SS', 'SWN',
+    ],
+    Enum\LineItemReferenceTypeCode::class => ['AAM', 'INB'],
     Enum\PackageTypeCode::class => ['CE1'],
+];
+
+/**
+ * Workbook codes deliberately left out of the enum, because neither the
+ * OpenAPI spec nor the reference data guide lists them.
+ */
+const DROPPED_BY_MAJORITY = [
+    Enum\CustomsDocumentTypeCode::class => ['APP', 'EDC', 'FSP', 'IMP', 'MFD', 'PPY'],
+    Enum\InvoiceReferenceTypeCode::class => ['INB'],
 ];
 
 /**
@@ -196,13 +216,21 @@ foreach (ENUM_SHEETS as $enum => [$sheet, $column]) {
     }
 
     $kept = KEPT_BY_MAJORITY[$enum] ?? [];
-    $missing = array_keys(array_diff_key($expected, $actual));
+    $dropped = DROPPED_BY_MAJORITY[$enum] ?? [];
+    $missing = array_values(array_diff(array_keys(array_diff_key($expected, $actual)), $dropped));
     $extra = array_values(array_diff(array_keys(array_diff_key($actual, $expected)), $kept));
     sort($missing);
     sort($extra);
 
     if ($missing === [] && $extra === []) {
-        printf("%-28s OK (%d codes%s)\n", short($enum), count($actual), $kept === [] ? '' : ', kept by majority: ' . implode(', ', $kept));
+        $notes = [];
+        if ($kept !== []) {
+            $notes[] = 'kept by majority: ' . implode(', ', $kept);
+        }
+        if ($dropped !== []) {
+            $notes[] = 'dropped by majority: ' . implode(', ', $dropped);
+        }
+        printf("%-28s OK (%d codes%s)\n", short($enum), count($actual), $notes === [] ? '' : ', ' . implode('; ', $notes));
         continue;
     }
 

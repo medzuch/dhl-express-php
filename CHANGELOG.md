@@ -11,7 +11,7 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Highlights
 
-Hard switch to **MyDHL API 3.4.0**. The library now sends `x-version: 3.4.0`, and every Create Shipment and invoice-data payload follows the 3.4.0 schemas (built payloads are validated against `specs/dhl/dpdhl-express-api-3.4.0_9.yaml` in the test suite). Code enums are regenerated from DHL's 2026-10-25 reference data workbook (`ExpressReferenceData_2026-10-25.xlsx`), which removes codes the live API now rejects (error 7021). The 3.2.2-era spec files stay in `specs/dhl/` as historical references. This release contains breaking changes; see **Migrating from 0.3.x**.
+Hard switch to **MyDHL API 3.4.0**. The library now sends `x-version: 3.4.0`, and every Create Shipment and invoice-data payload follows the 3.4.0 schemas. The test suite compares a built Create Shipment payload with a fixture that was checked by hand against `specs/dhl/dpdhl-express-api-3.4.0_9.yaml`; it does not validate payloads against the spec automatically. Code enums are regenerated from DHL's 2026-10-25 reference data workbook (`ExpressReferenceData_2026-10-25.xlsx`), which removes codes the live API now rejects (error 7021). The 3.2.2-era spec files stay in `specs/dhl/` as historical references. This release contains breaking changes; see **Migrating from 0.3.x**.
 
 ### Added
 
@@ -32,6 +32,11 @@ Hard switch to **MyDHL API 3.4.0**. The library now sends `x-version: 3.4.0`, an
   - `RegistrationNumberTypeCode::FSR` (Food Safety Registration).
   - `InvoiceReferenceTypeCode::AKO`.
   - `LineItemReferenceTypeCode::AKO`, `MF`, `SRV`.
+- Enum cases the 3.4.0 OpenAPI spec and reference data guide both list but the workbook does not (two-of-three rule):
+  - `InvoiceReferenceTypeCode` (25): `AAM`, `ABT`, `ADA`, `AFD`, `ANT`, `BKN`, `BOL`, `CDN`, `COD`, `DSC`, `FF`, `FN`, `HWB`, `IBC`, `IPP`, `LLR`, `MAB`, `MWB`, `OBC`, `PD`, `PRN`, `RTL`, `SID`, `SS`, `SWN`.
+  - `LineItemReferenceTypeCode`: `AAM`, `INB`.
+  - `CustomsDocumentTypeCode`: `ATR`, `CHD`, `CHP`, `CP2`, `HLC`.
+- `ExportDeclaration::createShipmentErrors()`: lists what keeps a declaration within the Create Shipment line-item limits.
 - Pre-send checks for errors DHL is certain to return:
   - 7183: `bypassLabelfreeError` and `bypassPLTError` both true (`InvalidArgumentException`).
   - 7188: duplicate invoice numbers across export declarations (`InvalidRequestException`).
@@ -48,6 +53,10 @@ Hard switch to **MyDHL API 3.4.0**. The library now sends `x-version: 3.4.0`, an
 - **BREAKING** `TrackingApi::getManyByPieceId()` takes `list<string>` instead of variadic strings.
 - `Content::$incoterm` and the builder's shipment-level incoterm are optional. When set, the shipment-level incoterm is the default for declarations without their own; a declarable shipment needs an incoterm on every declaration, inherited or explicit.
 - `ExportInvoice::$function` is optional.
+- **BREAKING** `ExportDeclaration` requires 1–1000 line items, and `ExportLineItem::$number` must be 1–1000 (`InvalidArgumentException`).
+- **BREAKING** Create Shipment allows at most 999 line items per declaration, each numbered at most 999. `CreateShipmentBuilder::build()` reports violations, and `Content` rejects them.
+- **BREAKING** The content description must be 1–70 characters and must not start with whitespace, as the 3.4.0 schema requires. `build()` reports violations, and `Content` rejects them along with the 7191 case.
+- **BREAKING** `Content` rejects an export declaration without an incoterm when the content has none either. When the content has one, `Content::toArray()` fills it in, as the builder already did.
 - `LineItemWeight` requires `netValue` or `grossValue`, as 3.4.0 does (already enforced by the constructor in 0.3.x).
 - The DDP duties/taxes-account rule considers the shipment-level incoterm and every declaration's incoterm. The declared-value check sums line items across all declarations.
 - CLAUDE.md and README cite the 3.4.0 OpenAPI spec, the 2026-10-25 workbook and the 3.4.0 reference data guide, and enum docblocks cite the new workbook.
@@ -67,6 +76,9 @@ Hard switch to **MyDHL API 3.4.0**. The library now sends `x-version: 3.4.0`, an
   - `PackageReferenceTypeCode` (41): `AAM`, `AAO`, `AAP`, `ABT`, `ACR`, `ACS`, `ADA`, `AFD`, `AHX`, `ANT`, `BKN`, `BOL`, `CDN`, `CO`, `COD`, `CR`, `CRN`, `CTN`, `DSC`, `FF`, `FN`, `GRS`, `HWB`, `IBC`, `IME`, `IPP`, `LLR`, `MAB`, `MWB`, `NET`, `OBC`, `PD`, `PRN`, `RTL`, `SID`, `SP`, `SRN`, `SS`, `STD`, `SWN`, `UCI`.
   - `PackageTypeCode`: `WB1`, `WB2`, `WB3`, `WB6`.
   - `CustomsDocumentTypeCode`: `CHA`, `POA`.
+- **BREAKING** Enum cases only the workbook lists; neither the 3.4.0 OpenAPI spec nor the reference data guide does (two-of-three rule):
+  - `InvoiceReferenceTypeCode::INB`; the spec and the guide list it at the line-item level, as `LineItemReferenceTypeCode::INB`.
+  - `CustomsDocumentTypeCode`: `APP`, `EDC`, `FSP`, `IMP`, `MFD`, `PPY`.
   - `ServiceCode`: `AmbientShipperBoxS` (`U7`), `AmbientShipperBoxM` (`U8`), `AmbientShipperBoxL` (`U9`).
 
 ### Migrating from 0.3.x
@@ -81,7 +93,10 @@ Hard switch to **MyDHL API 3.4.0**. The library now sends `x-version: 3.4.0`, an
 - **`OnDemandDelivery`:** drop the `requestedDeliveryDate` argument.
 - **`PickupApi::cancel()`:** the return value is now a `CancelPickupResponse`. Existing calls that ignore it keep working; read `$result->message` for DHL's outcome text.
 - **`TrackingApi::getManyByPieceId()`:** change `getManyByPieceId('a', 'b')` to `getManyByPieceId(['a', 'b'])`.
-- **Removed enum cases:** replace any case listed under **Removed** with a current code. DHL rejects the retired codes with error 7021, and PHPStan reports the references. `PackageTypeCode::CardEnvelopeImperial` (`CE1`) and `PackageReferenceTypeCode::AAJ` are kept, because two of DHL's three sources still list them.
+- **Removed enum cases:** replace any case listed under **Removed** with a current code. DHL rejects the retired codes with error 7021, and PHPStan reports the references. `PackageTypeCode::CardEnvelopeImperial` (`CE1`) and `PackageReferenceTypeCode::AAJ` are kept, because two of DHL's three sources still list them. `InvoiceReferenceTypeCode::INB` moves to `LineItemReferenceTypeCode::INB`; the removed `CustomsDocumentTypeCode` cases have no replacement.
+- **Line items:** every `ExportDeclaration` needs at least one line item. For Create Shipment, keep line-item numbers at or below 999.
+- **Content description:** keep it to 70 characters and trim leading whitespace.
+- **`Content` built without the builder:** give each export declaration an incoterm, or set one on `Content`.
 - **New pre-send checks:** builds that duplicate an invoice number across declarations, or use a description such as `" || "`, now fail in `build()` (7188, 7191). Calling `create()` with both bypass flags set to `true` throws before sending (7183).
 
 ---

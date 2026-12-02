@@ -444,6 +444,59 @@ final class CreateShipmentBuilderCustomsValidationTest extends TestCase
         self::assertSame('Cotton T-shirts | 3 pcs', $request->content->description);
     }
 
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function descriptionsRejectedByTheSchema(): iterable
+    {
+        yield 'leading space' => [' Books'];
+        yield '71 characters' => [str_repeat('a', 71)];
+    }
+
+    #[DataProvider('descriptionsRejectedByTheSchema')]
+    public function testContentDescriptionOutsideTheSchemaFails(string $description): void
+    {
+        $builder = $this->minimalDomesticBuilder()->withContentDescription($description);
+
+        $fields = $this->buildErrorFields($builder);
+
+        self::assertContains('content.description', $fields);
+    }
+
+    public function testContentDescriptionOfSeventyCharactersIsAccepted(): void
+    {
+        $description = str_repeat('a', 70);
+
+        $request = $this->minimalDomesticBuilder()->withContentDescription($description)->build();
+
+        self::assertSame($description, $request->content->description);
+    }
+
+    // ----- line-item limits (Create Shipment: 999) -----
+
+    public function testLineItemNumberAbove999FailsAlongsideOtherErrors(): void
+    {
+        $builder = $this->minimalDomesticBuilder()
+            ->withIsCustomsDeclarable(true)
+            ->withContentDescription('')
+            ->addExportDeclaration($this->makeExportDeclaration(lineItemNumber: 1000));
+
+        $fields = $this->buildErrorFields($builder);
+
+        self::assertContains('content.exportDeclarations[0].lineItems[0].number', $fields);
+        self::assertContains('content.description', $fields);
+    }
+
+    public function testLineItemNumber999IsAccepted(): void
+    {
+        $request = $this->minimalDomesticBuilder()
+            ->withIsCustomsDeclarable(true)
+            ->addExportDeclaration($this->makeExportDeclaration(lineItemNumber: 999))
+            ->build();
+
+        self::assertSame(999, $request->content->exportDeclarations[0]->lineItems[0]->number);
+    }
+
     // ----- EU intra-zone exemption -----
 
     public function testIntraEuCrossBorderDoesNotRequireCustoms(): void
@@ -777,6 +830,7 @@ final class CreateShipmentBuilderCustomsValidationTest extends TestCase
         string $invoiceNumber = 'INV-001',
         ?Incoterm $incoterm = null,
         float $price = 100.00,
+        int $lineItemNumber = 1,
     ): ExportDeclaration {
         return new ExportDeclaration(
             invoice: new ExportInvoice(
@@ -786,7 +840,7 @@ final class CreateShipmentBuilderCustomsValidationTest extends TestCase
             ),
             lineItems: [
                 new ExportLineItem(
-                    number: 1,
+                    number: $lineItemNumber,
                     description: 'Test product',
                     price: $price,
                     quantity: new LineItemQuantity(1, LineItemQuantityUnit::PCS),
