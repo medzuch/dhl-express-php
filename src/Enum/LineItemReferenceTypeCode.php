@@ -7,9 +7,16 @@ namespace Medzuch\DhlExpress\Enum;
 /**
  * Reference type code allowed at the line-item level.
  *
- * 41 codes drawn from the `invoiceItemReferenceType` sheet of
- * `dhl_reference_data.xlsx` — ECCN, DDTC fields, brand / model /
- * part-number identifiers, and various tariff and origin references.
+ * 46 codes, matching the 3.4.0 OpenAPI enum for this field: the 44
+ * codes of the `invoiceItemReferenceType` sheet of
+ * `ExpressReferenceData_2026-10-25.xlsx` plus `AAM` and `INB`, which
+ * the workbook omits but the OpenAPI spec and the 3.4.0 reference data
+ * guide both list (two-of-three rule, see their case docblocks).
+ *
+ * Covers ECCN, DDTC fields, brand / model / part-number identifiers
+ * (`SRV` standardized and `MF` non-standardized manufacturer product
+ * IDs), `AKO` (Destination Tax Right-To-Use), and various tariff and
+ * origin references.
  * Distinct value space from {@see InvoiceReferenceTypeCode} despite
  * some overlap (PON, TAR, TCO appear in both).
  */
@@ -56,4 +63,24 @@ enum LineItemReferenceTypeCode: string
     case AEA = 'AEA';
     case PTA = 'PTA';
     case CLN = 'CLN';
+    /**
+     * AKO — Destination Tax Right-To-Use.
+     * Not in the 3.4.0 reference data guide; listed by the 2026-10-25
+     * workbook and the 3.4.0 OpenAPI spec (two-of-three rule).
+     */
+    case AKO = 'AKO';
+    case MF = 'MF';
+    case SRV = 'SRV';
+    /**
+     * AAM — AWB Ref #.
+     * Not in the 2026-10-25 workbook; listed by the 3.4.0 OpenAPI
+     * spec and the 3.4.0 reference data guide (two-of-three rule).
+     */
+    case AAM = 'AAM';
+    /**
+     * INB — In Bond shipment.
+     * Not in the 2026-10-25 workbook; listed by the 3.4.0 OpenAPI
+     * spec and the 3.4.0 reference data guide (two-of-three rule).
+     */
+    case INB = 'INB';
 }

@@ -1,0 +1,46 @@
+schema: spec-driven
+
+# Project context, injected into propose, apply and archive. OpenSpec
+# does not read CLAUDE.md, so the rules an agent cannot infer from the
+# code are repeated here. Keep this in sync with CLAUDE.md.
+context: |
+  Framework-agnostic PHP 8.3 library wrapping the DHL Express MyDHL API 3.4.0
+  (package medzuch/dhl-express-php, namespace Medzuch\DhlExpress). No framework
+  dependencies; HTTP only through PSR-18/PSR-17 interfaces.
+
+  DHL sources live in specs/dhl/, in precedence order:
+  1. ExpressReferenceData_2026-10-25.xlsx: authoritative for code lists.
+  2. dpdhl-express-api-3.4.0_9.yaml: authoritative for request/response shapes
+     and field constraints.
+  3. "MyDHL API Reference data guide (3.4.0).pdf": narrative, secondary.
+  When the three disagree on a code, keep it only if at least two list it, and
+  name the sources in the enum case's docblock. Never invent codes or fields.
+  The 3.2.2-era files (dhl_reference_data.xlsx, dhl_openapi.yaml,
+  dhl_reference.pdf) are historical; do not cite them.
+
+  Type design: DTOs are final readonly classes with promoted constructor
+  properties; value objects validate themselves; enums are string-backed.
+  Never expose raw arrays for request/response data. No static methods.
+  Mirror DHL's own terminology in names; no abbreviations in public API.
+
+  Errors: never leak Guzzle exceptions; map HTTP status and DHL error codes to
+  the DhlException hierarchy, keeping the raw code on dhlErrorCode.
+
+rules:
+  tasks:
+    - TDD is mandatory. Each task writes the failing test first, then the code.
+    - Each task names the test that verifies it.
+    - The final task runs make check (PHPUnit, PHPStan level max on src and
+      level 6 on tests, php-cs-fixer) with at least 90% line coverage on src/.
+  design:
+    - Cite the specs/dhl/ source (workbook sheet, OpenAPI schema name, or guide
+      section) for every enum value, field constraint and error code.
+  proposal:
+    - Mark every breaking public API change with **BREAKING**.
+
+operations:
+  apply:
+    guidance:
+      - Work inside the Docker container through the make targets (make test,
+        make analyse-all, make cs-check); the openspec CLI runs on the host.
+      - Use Conventional Commits for every commit.
