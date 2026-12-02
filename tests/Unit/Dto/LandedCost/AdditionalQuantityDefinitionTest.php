@@ -24,6 +24,7 @@ final class AdditionalQuantityDefinitionTest extends TestCase
     public static function invalidTypeCodes(): iterable
     {
         yield 'empty' => [''];
+        yield 'one character' => ['A'];
         yield 'over 20 characters' => [str_repeat('T', 21)];
     }
 
@@ -34,5 +35,21 @@ final class AdditionalQuantityDefinitionTest extends TestCase
         $this->expectExceptionMessage('typeCode');
 
         new AdditionalQuantityDefinition(typeCode: $typeCode, amount: 1.0);
+    }
+
+    public function testAcceptsTheSchemaBoundaryLengths(): void
+    {
+        self::assertSame('AB', (new AdditionalQuantityDefinition(typeCode: 'AB', amount: 1.0))->typeCode);
+        self::assertSame(
+            str_repeat('T', 20),
+            (new AdditionalQuantityDefinition(typeCode: str_repeat('T', 20), amount: 1.0))->typeCode,
+        );
+    }
+
+    public function testErrorMessageStatesTheSchemaRange(): void
+    {
+        $this->expectExceptionMessage('2–20 characters');
+
+        new AdditionalQuantityDefinition(typeCode: 'A', amount: 1.0);
     }
 }

@@ -47,6 +47,34 @@ final class ResponseParserTest extends TestCase
         $parser->parse($this->responseWithBody(200, '<html>not json</html>'));
     }
 
+    public function testMalformedSuccessBodyExceptionCarriesTheInvocationId(): void
+    {
+        $parser = new ResponseParser(new DhlErrorMapper());
+        $factory = new Psr17Factory();
+        $response = $factory->createResponse(200)
+            ->withHeader('Invocation-Id', 'abc-123')
+            ->withBody($factory->createStream('<html>not json</html>'));
+
+        try {
+            $parser->parse($response);
+            self::fail('Expected DhlServerException');
+        } catch (DhlServerException $e) {
+            self::assertSame('abc-123', $e->invocationId);
+        }
+    }
+
+    public function testMalformedSuccessBodyInvocationIdIsNullWhenTheHeaderIsAbsent(): void
+    {
+        $parser = new ResponseParser(new DhlErrorMapper());
+
+        try {
+            $parser->parse($this->responseWithBody(200, '<html>not json</html>'));
+            self::fail('Expected DhlServerException');
+        } catch (DhlServerException $e) {
+            self::assertNull($e->invocationId);
+        }
+    }
+
     public function testThrowsValidationExceptionFor400(): void
     {
         $parser = new ResponseParser(new DhlErrorMapper());

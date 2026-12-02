@@ -28,9 +28,11 @@ final class ProductsResponseHydrator
      */
     public function hydrate(array $body): ProductsResponse
     {
+        $warnings = HydrationHelper::stringList($body['warnings'] ?? null);
+
         $rawProducts = $body['products'] ?? null;
         if (!is_array($rawProducts)) {
-            return new ProductsResponse([]);
+            return new ProductsResponse([], $warnings);
         }
 
         $products = [];
@@ -66,7 +68,7 @@ final class ProductsResponseHydrator
             );
         }
 
-        return new ProductsResponse($products);
+        return new ProductsResponse($products, $warnings);
     }
 
     /**

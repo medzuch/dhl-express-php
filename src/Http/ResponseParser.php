@@ -40,7 +40,7 @@ final readonly class ResponseParser
         $rawBody = (string) $response->getBody();
 
         if ($status >= 200 && $status < 300) {
-            return $this->decodeSuccessBody($status, $rawBody);
+            return $this->decodeSuccessBody($status, $rawBody, $response->getHeaderLine('Invocation-Id'));
         }
 
         $body = $this->tryDecode($rawBody);
@@ -69,7 +69,7 @@ final readonly class ResponseParser
     /**
      * @return array<string, mixed>
      */
-    private function decodeSuccessBody(int $status, string $rawBody): array
+    private function decodeSuccessBody(int $status, string $rawBody, string $invocationId): array
     {
         if ($rawBody === '') {
             return [];
@@ -82,6 +82,7 @@ final readonly class ResponseParser
                 message: "DHL returned malformed JSON for HTTP {$status}: {$e->getMessage()}",
                 httpStatus: $status,
                 previous: $e,
+                invocationId: $invocationId === '' ? null : $invocationId,
             );
         }
     }

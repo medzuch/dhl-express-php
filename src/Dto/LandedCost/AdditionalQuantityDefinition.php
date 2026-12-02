@@ -9,21 +9,25 @@ use InvalidArgumentException;
 /**
  * An additional quantity measure for a landed-cost line item
  * (`items[].additionalQuantityDefinitions[]`), e.g. `typeCode: DPR`,
- * `amount: 2`. The 3.4.0 schema caps `typeCode` at 20 characters.
+ * `amount: 2`. The 3.4.0 schema requires `typeCode` to be 2–20 characters.
  */
 final readonly class AdditionalQuantityDefinition
 {
+    private const MIN_TYPE_CODE_LENGTH = 2;
+
     private const MAX_TYPE_CODE_LENGTH = 20;
 
     public function __construct(
         public string $typeCode,
         public float $amount,
     ) {
-        if ($typeCode === '' || strlen($typeCode) > self::MAX_TYPE_CODE_LENGTH) {
+        $length = strlen($typeCode);
+        if ($length < self::MIN_TYPE_CODE_LENGTH || $length > self::MAX_TYPE_CODE_LENGTH) {
             throw new InvalidArgumentException(sprintf(
-                'AdditionalQuantityDefinition typeCode must be 1–%d characters; got %d.',
+                'AdditionalQuantityDefinition typeCode must be %d–%d characters; got %d.',
+                self::MIN_TYPE_CODE_LENGTH,
                 self::MAX_TYPE_CODE_LENGTH,
-                strlen($typeCode),
+                $length,
             ));
         }
     }

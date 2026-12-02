@@ -213,6 +213,27 @@ final class ProductsApiTest extends TestCase
         self::assertSame([], $result->products);
     }
 
+    public function testHydratesRootWarnings(): void
+    {
+        $factory = new Psr17Factory();
+        $mockClient = new MockClient();
+        $mockClient->addResponse(
+            $factory->createResponse(200)->withBody($factory->createStream(json_encode([
+                'products' => [],
+                'warnings' => ['Limited products capabilities', 42, 'Second warning'],
+            ], JSON_THROW_ON_ERROR))),
+        );
+
+        $result = $this->callList($this->makeApi($mockClient, $factory));
+
+        self::assertSame(['Limited products capabilities', 'Second warning'], $result->warnings);
+    }
+
+    public function testWarningsAreEmptyWhenTheKeyIsMissing(): void
+    {
+        self::assertSame([], $this->listFixture('cz-to-us.json')->warnings);
+    }
+
     private function callList(ProductsApi $api): \Medzuch\DhlExpress\Dto\Product\ProductsResponse
     {
         return $api->list(
