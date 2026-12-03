@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Medzuch\DhlExpress\Dto\Shipment;
 
 use DateTimeImmutable;
+use InvalidArgumentException;
 use Medzuch\DhlExpress\Dto\Common\Account;
 
 /**
@@ -28,9 +29,17 @@ use Medzuch\DhlExpress\Dto\Common\Account;
  * shipment-level and package-level reference items share the same
  * `{value, typeCode}` shape (spec schema
  * `supermodelIoLogisticsExpressReference`).
+ *
+ * Encrypted (PII) document images and their `encryption` parameters
+ * travel together, at most 10 images: the constructor rejects a request
+ * that breaks either rule, and the builder reports the same rules
+ * alongside its other errors.
  */
 final readonly class CreateShipmentRequest
 {
+    /** Schema maximum of `encryptedDocumentImages`. */
+    private const MAX_ENCRYPTED_DOCUMENT_IMAGES = 10;
+
     /**
      * @param list<Account>                       $accounts
      * @param list<ValueAddedService>             $valueAddedServices
@@ -40,6 +49,10 @@ final readonly class CreateShipmentRequest
      * @param list<ShipmentNotification>          $shipmentNotification       max 5 per spec
      * @param list<PrepaidCharge>                 $prepaidCharges             max 1 per spec
      * @param list<AdditionalInformationRequest>  $getAdditionalInformation   max 5 per spec
+     * @param list<EncryptedDocumentImage>        $encryptedDocumentImages    max 10 per spec
+     *
+     * @throws InvalidArgumentException when there are more than 10 encrypted images, or encrypted
+     *                                  images and encryption parameters are not both present or both absent
      */
     public function __construct(
         public DateTimeImmutable $plannedShippingDateAndTime,
@@ -63,7 +76,22 @@ final readonly class CreateShipmentRequest
         public ?EstimatedDeliveryDateRequest $estimatedDeliveryDate = null,
         public array $getAdditionalInformation = [],
         public ?ParentShipment $parentShipment = null,
+        public array $encryptedDocumentImages = [],
+        public ?DocumentEncryption $encryption = null,
     ) {
+        if (count($encryptedDocumentImages) > self::MAX_ENCRYPTED_DOCUMENT_IMAGES) {
+            throw new InvalidArgumentException(sprintf(
+                'encryptedDocumentImages allows at most %d images; got %d.',
+                self::MAX_ENCRYPTED_DOCUMENT_IMAGES,
+                count($encryptedDocumentImages),
+            ));
+        }
+        if ($encryptedDocumentImages !== [] && $encryption === null) {
+            throw new InvalidArgumentException('encryption is required when encryptedDocumentImages are present.');
+        }
+        if ($encryption !== null && $encryptedDocumentImages === []) {
+            throw new InvalidArgumentException('encryptedDocumentImages must contain at least one image when encryption is set.');
+        }
     }
 
     /**
@@ -150,6 +178,13 @@ final readonly class CreateShipmentRequest
         }
         if ($this->parentShipment !== null) {
             $payload['parentShipment'] = $this->parentShipment->toArray();
+        }
+        if ($this->encryptedDocumentImages !== [] && $this->encryption !== null) {
+            $payload['encryptedDocumentImages'] = array_map(
+                static fn (EncryptedDocumentImage $image): array => $image->toArray(),
+                $this->encryptedDocumentImages,
+            );
+            $payload['encryption'] = $this->encryption->toArray();
         }
 
         return $payload;

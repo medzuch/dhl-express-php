@@ -13,7 +13,7 @@ A clean, framework-agnostic PHP 8.3 library for the **DHL Express MyDHL API 3.4.
 | Domain | Operations |
 |---|---|
 | **Tracking** | Single shipment tracking, multi-shipment tracking |
-| **Shipments** | Create shipment, upload PLT image, upload invoice data, add piece, get image |
+| **Shipments** | Create shipment, upload PLT and encrypted (PII) document images, upload invoice data, add piece, get image |
 | **Rates** | Single-piece rates (GET), multi-piece rates (POST) |
 | **Landed Cost** | Estimate duties and taxes |
 | **Pickups** | Create, update, cancel pickup bookings |
@@ -341,6 +341,77 @@ Some combinations are accepted by DHL with a **warning** rather than an error, s
 
 The library does reject, before sending, the combinations DHL always refuses: `bypassLabelfreeError` together with `bypassPLTError` (7183), duplicate invoice numbers across declarations (7188), and a content description made only of whitespace and `|` characters (7191).
 
+### Encrypted (PII) document images
+
+Customs brokers can ask for identity documents: a passport (`PAS`), national ID (`NID`), driver licence (`DLI`) or organisation registration document (`ORD`). MyDHL API 3.4.0 accepts them as encrypted document images, up to 10 per request, either with Create Shipment or uploaded afterwards.
+
+- **DHL onboarding is required.** Your account must be enabled for PII uploads, and DHL issues the key pair (`keyId`) and explains how to protect the symmetric key. Contact your DHL Express representative; until then DHL rejects these requests with error 7172.
+- **The library does not encrypt.** You encrypt each image with AES-256-CBC and pass the base64 ciphertext, initialization vector and symmetric key. Padding and IV size are defined by DHL's onboarding guide, and the library does not check them; the opt-in sandbox test assumes PKCS#7 padding (OpenSSL's default) and a 16-byte IV. The library only carries them: it never puts them in exception messages, redacts them from the request body it logs at debug level, and marks them `#[\SensitiveParameter]` so they are redacted from stack traces.
+- **No client-side size limit.** DHL configures the maximum per account and rejects larger images with error 7180.
+
+```php
+use Medzuch\DhlExpress\Dto\Common\Account;
+use Medzuch\DhlExpress\Dto\Shipment\DocumentEncryption;
+use Medzuch\DhlExpress\Dto\Shipment\EncryptedDocumentImage;
+use Medzuch\DhlExpress\Dto\Shipment\UploadImageRequest;
+use Medzuch\DhlExpress\Enum\AccountTypeCode;
+use Medzuch\DhlExpress\Enum\CustomerRoleType;
+use Medzuch\DhlExpress\Enum\DocumentImageFormat;
+use Medzuch\DhlExpress\Enum\EncryptedDocumentImageTypeCode;
+use Medzuch\DhlExpress\ValueObject\AccountNumber;
+use Medzuch\DhlExpress\ValueObject\CountryCode;
+use Medzuch\DhlExpress\ValueObject\TrackingNumber;
+
+// $ciphertext, $iv and $wrappedKey come from your own encryption step (all base64).
+$passport = new EncryptedDocumentImage(
+    content: $ciphertext,
+    initializationVector: $iv,
+    typeCode: EncryptedDocumentImageTypeCode::PAS,
+    imageFormat: DocumentImageFormat::PDF,
+    customerRoleType: CustomerRoleType::Receiver,
+    countryCode: new CountryCode('DE'),
+);
+$encryption = new DocumentEncryption(
+    symmetricKey: $wrappedKey,
+    keyId: 'a73689aa-90a7-4af7-8585-f842b68e87e3', // issued by DHL during onboarding
+);
+
+// With a new shipment: add both to the builder from "Create a Shipment".
+$request = $builder
+    ->withEncryptedDocumentImage($passport)
+    ->withDocumentEncryption($encryption)
+    ->build();
+
+// Or upload to an existing shipment.
+$client->shipments()->uploadImage(new TrackingNumber('1234567890'), new UploadImageRequest(
+    originalPlannedShippingDate: new DateTimeImmutable('2026-06-01'),
+    accounts: [new Account(AccountTypeCode::Shipper, new AccountNumber('123456789'))],
+    productCode: 'P',
+    encryptedDocumentImages: [$passport],
+    encryption: $encryption,
+));
+```
+
+Encrypted images and `encryption` always travel together: a request with one but not the other is rejected before sending. An `UploadImageRequest` may carry plain `documentImages`, encrypted images, or both.
+
+#### PII upload troubleshooting
+
+DHL rejects PII problems with a 4xx response, raised as a `DhlApiException` (usually `DhlValidationException`) with the code on `$e->dhlErrorCode`:
+
+| Code | Cause | Remedy |
+|---|---|---|
+| 7171 | `encryption` or `encryptedDocumentImages` is missing | Send both; the library already rejects one without the other |
+| 7172 | Your account is not enabled for PII document uploads | Contact your DHL Express representative for PII onboarding |
+| 7173 | The `keyId` is invalid | Check the key ID DHL issued to you |
+| 7174 | The `keyId` is no longer active or has expired | Ask your DHL Express representative for a new key pair |
+| 7175 | The `algorithm` does not match the one configured for the `keyId` | Contact your DHL Express representative to check the key configuration |
+| 7176 | The `symmetricKey` is invalid | Check how you protect and base64-encode the symmetric key |
+| 7177 | An `initializationVector` is invalid | Send the base64 IV used to encrypt that image |
+| 7178 | An image's `content` was encrypted incorrectly | Re-encrypt it with AES-256-CBC, the same key and IV |
+| 7179 | An image's `content` failed validation after decryption | Check that the source file is a valid document image |
+| 7180 | An image's `content` exceeds the size configured for your account | Reduce the image size (e.g. lower resolution or compression) |
+| 7181 | An image's `content` does not match its `imageFormat` | Set `imageFormat` to the actual file format |
+
 ### Book a Pickup
 
 ```php
@@ -519,6 +590,8 @@ In GitHub Actions, the nightly `Integration Tests` workflow needs the same three
 - **Variables** (Settings → Secrets and variables → Actions → Variables): `DHL_ACCOUNT_NUMBER`
 
 The account number is stored as a variable rather than a secret because workflow `if:` conditions can read variables but not secrets — that lets the workflow skip cleanly on forks where credentials aren't configured.
+
+The encrypted (PII) document image test is opt-in and skipped unless your sandbox account is PII-onboarded and these are also set: `DHL_PII_ENABLED`, `DHL_PII_KEY_ID`, `DHL_PII_AES_KEY` (base64 of the raw 32-byte AES key the test encrypts with), `DHL_PII_SYMMETRIC_KEY` (that key in the form DHL expects, as agreed during onboarding), and an existing sandbox shipment: `DHL_PII_SHIPMENT_TRACKING_NUMBER`, `DHL_PII_SHIPMENT_DATE` (`Y-m-d`) and `DHL_PII_PRODUCT_CODE`. The nightly workflow does not set them.
 
 ### OpenSpec Workflow
 

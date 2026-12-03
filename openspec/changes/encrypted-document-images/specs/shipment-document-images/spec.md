@@ -80,7 +80,7 @@ When DHL rejects a PII upload, the exception SHALL carry DHL's error code (7171â
 - the content does not match the image format (7181)
 
 #### Scenario: Account not onboarded
-- **WHEN** DHL answers an encrypted upload with an error carrying code 7172
+- **WHEN** DHL answers an encrypted upload with an error whose detail begins `7172: `
 - **THEN** the raised exception exposes DHL error code `7172`
 
 ### Requirement: Encrypted content is never logged or echoed
@@ -89,3 +89,11 @@ The library SHALL NOT include encrypted image content, initialization vectors or
 #### Scenario: Validation error message
 - **WHEN** construction of an encrypted image fails validation
 - **THEN** the exception message names the invalid field but contains no content, IV or key value
+
+#### Scenario: Debug request logging
+- **WHEN** a caller who configured a debug logger sends a request with encrypted images
+- **THEN** the logged request body shows the content, IVs and symmetric key as redacted, and the request sent to DHL is unchanged
+
+#### Scenario: Whitespace around a secret
+- **WHEN** a caller passes a symmetric key, key ID, content or IV with a trailing newline
+- **THEN** construction fails with an invalid-argument error naming the field, without echoing the value

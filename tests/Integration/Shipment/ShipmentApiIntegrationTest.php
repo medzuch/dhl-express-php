@@ -114,6 +114,8 @@ final class ShipmentApiIntegrationTest extends IntegrationTestCase
             // enabled and cannot be used as Freight Payer account for the
             // shipment booking. Common on DHL sandbox test accounts; the
             // exception path still proves the full pipeline works.
+            // DHL prefixes its code on `detail`; the mapper exposes it as dhlErrorCode.
+            self::assertSame('8009', $exception->dhlErrorCode);
             self::assertNotNull($exception->dhlMessage);
             self::assertStringContainsString('8009', $exception->dhlMessage);
             // DHL sends an Invocation-Id on error responses too.
@@ -213,6 +215,8 @@ final class ShipmentApiIntegrationTest extends IntegrationTestCase
             // 8009: account not IMP enabled — common on sandbox accounts.
             // Reaching this path still proves the full customs-declarable
             // request-build / serialisation / transport pipeline works.
+            // DHL prefixes its code on `detail`; the mapper exposes it as dhlErrorCode.
+            self::assertSame('8009', $exception->dhlErrorCode);
             self::assertNotNull($exception->dhlMessage);
             self::assertStringContainsString('8009', $exception->dhlMessage);
 
