@@ -7,7 +7,11 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ---
 
-## [Unreleased]
+## [0.5.0] — 2026-12-03
+
+### Highlights
+
+Responses now hydrate the 3.4.0 fields the library used to drop, so tracking, Create Shipment, rates, products and service points return everything DHL documents for them as typed DTOs. Accounts that DHL has onboarded for PII can send encrypted identity document images with Create Shipment and Upload Image. `DhlApiException::$dhlErrorCode` now carries DHL's own error code (e.g. `8009`) instead of the HTTP status, and every exception carries DHL's `Invocation-Id` for support requests. This release contains breaking changes; see **Migrating from 0.4.x**.
 
 ### Added
 
@@ -352,6 +356,7 @@ Initial release of `medzuch/dhl-express-php`.
   - `plannedPickupDateAndTime` must be in the future and at most 10 days ahead
   - `closeTime` must be strictly after the pickup time when both are provided
 
+[0.5.0]: https://github.com/medzuch/dhl-express-php/releases/tag/v0.5.0
 [0.4.0]: https://github.com/medzuch/dhl-express-php/releases/tag/v0.4.0
 [0.3.2]: https://github.com/medzuch/dhl-express-php/releases/tag/v0.3.2
 [0.3.1]: https://github.com/medzuch/dhl-express-php/releases/tag/v0.3.1
