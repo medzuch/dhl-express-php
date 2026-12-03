@@ -31,11 +31,15 @@ use Medzuch\DhlExpress\Dto\Common\Account;
  * `supermodelIoLogisticsExpressReference`).
  *
  * Encrypted (PII) document images and their `encryption` parameters
- * travel together: the constructor rejects one without the other. The
- * builder additionally enforces the 10-image limit.
+ * travel together, at most 10 images: the constructor rejects a request
+ * that breaks either rule, and the builder reports the same rules
+ * alongside its other errors.
  */
 final readonly class CreateShipmentRequest
 {
+    /** Schema maximum of `encryptedDocumentImages`. */
+    private const MAX_ENCRYPTED_DOCUMENT_IMAGES = 10;
+
     /**
      * @param list<Account>                       $accounts
      * @param list<ValueAddedService>             $valueAddedServices
@@ -47,7 +51,8 @@ final readonly class CreateShipmentRequest
      * @param list<AdditionalInformationRequest>  $getAdditionalInformation   max 5 per spec
      * @param list<EncryptedDocumentImage>        $encryptedDocumentImages    max 10 per spec
      *
-     * @throws InvalidArgumentException when encrypted images and encryption parameters are not both present or both absent
+     * @throws InvalidArgumentException when there are more than 10 encrypted images, or encrypted
+     *                                  images and encryption parameters are not both present or both absent
      */
     public function __construct(
         public DateTimeImmutable $plannedShippingDateAndTime,
@@ -74,6 +79,13 @@ final readonly class CreateShipmentRequest
         public array $encryptedDocumentImages = [],
         public ?DocumentEncryption $encryption = null,
     ) {
+        if (count($encryptedDocumentImages) > self::MAX_ENCRYPTED_DOCUMENT_IMAGES) {
+            throw new InvalidArgumentException(sprintf(
+                'encryptedDocumentImages allows at most %d images; got %d.',
+                self::MAX_ENCRYPTED_DOCUMENT_IMAGES,
+                count($encryptedDocumentImages),
+            ));
+        }
         if ($encryptedDocumentImages !== [] && $encryption === null) {
             throw new InvalidArgumentException('encryption is required when encryptedDocumentImages are present.');
         }

@@ -84,6 +84,33 @@ final class EncryptedDocumentImageTest extends TestCase
         $this->image(content: $content, initializationVector: $iv, divisionCode: $divisionCode);
     }
 
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function paddedFields(): iterable
+    {
+        yield 'content with trailing newline' => [self::CONTENT . "\n", self::IV, 'content'];
+        yield 'content with leading space' => [' ' . self::CONTENT, self::IV, 'content'];
+        yield 'initialization vector with trailing newline' => [self::CONTENT, self::IV . "\r\n", 'initializationVector'];
+    }
+
+    #[DataProvider('paddedFields')]
+    public function testRejectsLeadingOrTrailingWhitespaceWithoutEchoingTheValue(
+        string $content,
+        string $iv,
+        string $field,
+    ): void {
+        try {
+            $this->image(content: $content, initializationVector: $iv);
+            self::fail('Expected InvalidArgumentException');
+        } catch (InvalidArgumentException $e) {
+            self::assertStringContainsString($field, $e->getMessage());
+            self::assertStringContainsString('whitespace', $e->getMessage());
+            self::assertStringNotContainsString(self::CONTENT, $e->getMessage());
+            self::assertStringNotContainsString(self::IV, $e->getMessage());
+        }
+    }
+
     public function testExceptionMessagesDoNotEchoContentOrInitializationVector(): void
     {
         foreach ([
@@ -116,6 +143,9 @@ final class EncryptedDocumentImageTest extends TestCase
         self::assertSame(12 * 1024 * 1024, strlen($this->image(content: $content)->content));
     }
 
+    /**
+     * @throws InvalidArgumentException when a field fails validation
+     */
     private function image(
         string $content = self::CONTENT,
         string $initializationVector = self::IV,

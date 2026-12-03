@@ -13,6 +13,10 @@ Every exception raised for a DHL error response SHALL expose DHL's error code. W
 - **WHEN** DHL answers 400 with detail `8009: The Shipper Account is invalid. ...` and status `400`
 - **THEN** the raised validation exception exposes DHL error code `8009` and HTTP status 400
 
+#### Scenario: Leading whitespace before the code
+- **WHEN** DHL answers 422 with detail ` 7172: Upload PII document image is not allowed ...`
+- **THEN** the raised validation exception exposes DHL error code `7172`
+
 #### Scenario: Detail without a code
 - **WHEN** DHL answers 422 with detail `Multiple problems found, see Additional Details` and status `422`
 - **THEN** the raised validation exception exposes DHL error code `422`

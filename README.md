@@ -346,7 +346,7 @@ The library does reject, before sending, the combinations DHL always refuses: `b
 Customs brokers can ask for identity documents: a passport (`PAS`), national ID (`NID`), driver licence (`DLI`) or organisation registration document (`ORD`). MyDHL API 3.4.0 accepts them as encrypted document images, up to 10 per request, either with Create Shipment or uploaded afterwards.
 
 - **DHL onboarding is required.** Your account must be enabled for PII uploads, and DHL issues the key pair (`keyId`) and explains how to protect the symmetric key. Contact your DHL Express representative; until then DHL rejects these requests with error 7172.
-- **The library does not encrypt.** You encrypt each image with AES-256-CBC and pass the base64 ciphertext, initialization vector and symmetric key. The library only carries them, never puts them in exception messages, and marks them `#[\SensitiveParameter]` so they are redacted from stack traces.
+- **The library does not encrypt.** You encrypt each image with AES-256-CBC and pass the base64 ciphertext, initialization vector and symmetric key. Padding and IV size are defined by DHL's onboarding guide, and the library does not check them; the opt-in sandbox test assumes PKCS#7 padding (OpenSSL's default) and a 16-byte IV. The library only carries them: it never puts them in exception messages, redacts them from the request body it logs at debug level, and marks them `#[\SensitiveParameter]` so they are redacted from stack traces.
 - **No client-side size limit.** DHL configures the maximum per account and rejects larger images with error 7180.
 
 ```php

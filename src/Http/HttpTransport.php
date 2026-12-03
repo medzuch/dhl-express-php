@@ -30,6 +30,8 @@ use Psr\Log\NullLogger;
  */
 final class HttpTransport
 {
+    private const REDACTED = '[REDACTED]';
+
     private readonly LoggerInterface $logger;
 
     public function __construct(
@@ -74,7 +76,7 @@ final class HttpTransport
                 'method' => $request->getMethod(),
                 'url' => (string) $request->getUri(),
                 'headers' => $this->redactHeaders($request),
-                'body' => $this->bodyAsString($request),
+                'body' => $this->redactBody($this->bodyAsString($request)),
             ],
         );
     }
@@ -108,6 +110,52 @@ final class HttpTransport
         }
 
         return $headers;
+    }
+
+    /**
+     * Redact encrypted (PII) document image secrets from a logged request
+     * body: each `encryptedDocumentImages[].content` and
+     * `.initializationVector`, and `encryption.symmetricKey`. Only the
+     * logged copy changes; the body sent to DHL is untouched. Plain
+     * `documentImages[].content` is not secret and stays readable. A body
+     * without these keys (or that is not JSON) is logged as-is.
+     */
+    private function redactBody(string $body): string
+    {
+        if (!str_contains($body, '"encryptedDocumentImages"') && !str_contains($body, '"encryption"')) {
+            return $body;
+        }
+
+        try {
+            $decoded = json_decode($body, true, flags: JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            return $body;
+        }
+        if (!is_array($decoded)) {
+            return $body;
+        }
+
+        if (is_array($decoded['encryptedDocumentImages'] ?? null)) {
+            foreach ($decoded['encryptedDocumentImages'] as $index => $image) {
+                if (!is_array($image)) {
+                    continue;
+                }
+                foreach (['content', 'initializationVector'] as $key) {
+                    if (array_key_exists($key, $image)) {
+                        $image[$key] = self::REDACTED;
+                    }
+                }
+                $decoded['encryptedDocumentImages'][$index] = $image;
+            }
+        }
+        if (is_array($decoded['encryption'] ?? null) && array_key_exists('symmetricKey', $decoded['encryption'])) {
+            $decoded['encryption']['symmetricKey'] = self::REDACTED;
+        }
+
+        $redacted = json_encode($decoded, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+        // Never fall back to the raw body here: it holds the secrets.
+        return $redacted === false ? '[REDACTED BODY]' : $redacted;
     }
 
     private function bodyAsString(MessageInterface $message): string

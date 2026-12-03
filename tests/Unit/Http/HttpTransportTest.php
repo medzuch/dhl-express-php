@@ -163,6 +163,63 @@ final class HttpTransportTest extends TestCase
         );
     }
 
+    public function testRedactsEncryptedImageSecretsInTheLoggedBodyOnly(): void
+    {
+        $factory = new Psr17Factory();
+        $mockClient = new MockClient();
+        $mockClient->addResponse($factory->createResponse(200));
+        $logger = new RecordingLogger();
+        $transport = new HttpTransport($mockClient, new ResponseParser(new DhlErrorMapper()), $logger);
+        $body = json_encode([
+            'productCode' => 'P',
+            'documentImages' => [['content' => 'plain-pdf-base64', 'typeCode' => 'INV', 'imageFormat' => 'PDF']],
+            'encryptedDocumentImages' => [
+                ['typeCode' => 'PAS', 'initializationVector' => 'iv-secret-1', 'content' => 'cipher-secret-1'],
+                ['typeCode' => 'NID', 'initializationVector' => 'iv-secret-2', 'content' => 'cipher-secret-2'],
+            ],
+            'encryption' => ['algorithm' => 'aes-256-cbc', 'symmetricKey' => 'key-secret', 'keyId' => 'key-id-1'],
+        ], JSON_THROW_ON_ERROR);
+
+        $transport->send(
+            $factory->createRequest('PATCH', 'https://example.test/shipments/123/upload-image')
+                ->withBody($factory->createStream($body)),
+        );
+
+        $logged = $logger->records[0]['context']['body'];
+        self::assertIsString($logged);
+        foreach (['iv-secret-1', 'cipher-secret-1', 'iv-secret-2', 'cipher-secret-2', 'key-secret'] as $secret) {
+            self::assertStringNotContainsString($secret, $logged);
+        }
+        $decoded = json_decode($logged, true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($decoded);
+        self::assertSame('[REDACTED]', $decoded['encryptedDocumentImages'][1]['content']);
+        self::assertSame('[REDACTED]', $decoded['encryptedDocumentImages'][1]['initializationVector']);
+        self::assertSame('PAS', $decoded['encryptedDocumentImages'][0]['typeCode']);
+        self::assertSame('[REDACTED]', $decoded['encryption']['symmetricKey']);
+        self::assertSame('key-id-1', $decoded['encryption']['keyId']);
+        // Plain PLT images are not secret and stay readable in the log.
+        self::assertSame('plain-pdf-base64', $decoded['documentImages'][0]['content']);
+
+        $sent = $mockClient->getLastRequest();
+        self::assertInstanceOf(RequestInterface::class, $sent);
+        self::assertSame($body, (string) $sent->getBody());
+    }
+
+    public function testLogsANonJsonBodyUnchanged(): void
+    {
+        $factory = new Psr17Factory();
+        $mockClient = new MockClient();
+        $mockClient->addResponse($factory->createResponse(200));
+        $logger = new RecordingLogger();
+        $transport = new HttpTransport($mockClient, new ResponseParser(new DhlErrorMapper()), $logger);
+
+        $transport->send(
+            $factory->createRequest('POST', 'https://example.test/x')->withBody($factory->createStream('not json')),
+        );
+
+        self::assertSame('not json', $logger->records[0]['context']['body']);
+    }
+
     public function testLeavesRequestBodyReadableAfterLogging(): void
     {
         $factory = new Psr17Factory();

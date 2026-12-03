@@ -55,6 +55,32 @@ final class DocumentEncryptionTest extends TestCase
         new DocumentEncryption(symmetricKey: $symmetricKey, keyId: $keyId);
     }
 
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function paddedFields(): iterable
+    {
+        yield 'symmetric key with trailing newline' => [self::KEY . "\n", self::KEY_ID, 'symmetricKey'];
+        yield 'symmetric key with leading space' => [' ' . self::KEY, self::KEY_ID, 'symmetricKey'];
+        yield 'key id with trailing newline' => [self::KEY, self::KEY_ID . "\n", 'keyId'];
+    }
+
+    #[DataProvider('paddedFields')]
+    public function testRejectsLeadingOrTrailingWhitespaceWithoutEchoingTheValue(
+        string $symmetricKey,
+        string $keyId,
+        string $field,
+    ): void {
+        try {
+            new DocumentEncryption(symmetricKey: $symmetricKey, keyId: $keyId);
+            self::fail('Expected InvalidArgumentException');
+        } catch (InvalidArgumentException $e) {
+            self::assertStringContainsString($field, $e->getMessage());
+            self::assertStringContainsString('whitespace', $e->getMessage());
+            self::assertStringNotContainsString(self::KEY, $e->getMessage());
+        }
+    }
+
     public function testExceptionMessageDoesNotEchoTheSymmetricKey(): void
     {
         try {

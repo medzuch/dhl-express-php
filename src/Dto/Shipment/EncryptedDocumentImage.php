@@ -21,6 +21,8 @@ use SensitiveParameter;
  * DHL configures it per account (error 7180). Validation messages name
  * the field and never echo the content or IV, and both are marked
  * `#[\SensitiveParameter]` so they are redacted from stack traces.
+ * Content or an IV with leading or trailing whitespace is rejected
+ * rather than sent, since DHL would only answer 7177/7178.
  *
  * Requires the matching {@see DocumentEncryption} on the same request.
  */
@@ -36,7 +38,8 @@ final readonly class EncryptedDocumentImage
      * @param CountryCode $countryCode          country that issued the document
      * @param string|null $divisionCode         division that issued the document, 2–35 characters
      *
-     * @throws InvalidArgumentException when the content or IV is empty, or the division code is not 2–35 characters
+     * @throws InvalidArgumentException when the content or IV is empty or has leading or trailing
+     *                                  whitespace, or the division code is not 2–35 characters
      */
     public function __construct(
         #[SensitiveParameter]
@@ -49,12 +52,8 @@ final readonly class EncryptedDocumentImage
         public CountryCode $countryCode,
         public ?string $divisionCode = null,
     ) {
-        if (trim($content) === '') {
-            throw new InvalidArgumentException('EncryptedDocumentImage content must not be empty.');
-        }
-        if (trim($initializationVector) === '') {
-            throw new InvalidArgumentException('EncryptedDocumentImage initializationVector must not be empty.');
-        }
+        $this->assertPresentAndUnpadded('content', $content);
+        $this->assertPresentAndUnpadded('initializationVector', $initializationVector);
         if ($divisionCode !== null) {
             $length = strlen($divisionCode);
             if ($length < self::MIN_DIVISION_CODE_LENGTH || $length > self::MAX_DIVISION_CODE_LENGTH) {
@@ -65,6 +64,21 @@ final readonly class EncryptedDocumentImage
                     $length,
                 ));
             }
+        }
+    }
+
+    /**
+     * Names the field only: the value is secret.
+     *
+     * @throws InvalidArgumentException when the value is empty or has leading or trailing whitespace
+     */
+    private function assertPresentAndUnpadded(string $field, #[SensitiveParameter] string $value): void
+    {
+        if (trim($value) === '') {
+            throw new InvalidArgumentException("EncryptedDocumentImage {$field} must not be empty.");
+        }
+        if (trim($value) !== $value) {
+            throw new InvalidArgumentException("EncryptedDocumentImage {$field} must not have leading or trailing whitespace.");
         }
     }
 

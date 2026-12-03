@@ -34,6 +34,14 @@ Prerequisite: `adopt-mydhl-api-3-4-0` is merged. TDD per CLAUDE.md: test first, 
 
 - [x] 6.1 Add an opt-in integration test (skipped unless `DHL_API_KEY` and `DHL_PII_ENABLED` are set) uploading one encrypted image to a sandbox shipment; verify it is skipped by default and `make check` is green with ≥ 90% coverage on `src/`
 
+## 7. Review follow-ups (PR #38)
+
+- [x] 7.1 Redact encrypted-image content, IVs and the symmetric key from the request body `HttpTransport` logs at debug, leaving the sent body unchanged; verify with an `HttpTransportTest` case
+- [x] 7.2 Reject a symmetric key, key ID, content or IV with leading or trailing whitespace, without echoing the value; verify with DTO test cases
+- [x] 7.3 Ignore leading whitespace on `detail` when reading the DHL code; verify with a `" 7172: …"` case and a spec-style 500 body (`code: '500'`, `detail: '999: …'`)
+- [x] 7.4 Enforce the 10-image cap in the `CreateShipmentRequest` constructor; verify with 10 and 11 image cases
+- [x] 7.5 Replace the opt-in test's sample with a PDF that has an `xref` table and `startxref` (checked with `pdfinfo`), and document the PKCS#7 / 16-byte IV assumption in the test and README
+
 ## Workflow follow-up
 
 - Archive after release.

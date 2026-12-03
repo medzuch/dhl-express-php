@@ -16,7 +16,8 @@ namespace Medzuch\DhlExpress\Exception;
  * In practice DHL's `status` field repeats the HTTP status, and the DHL
  * code is a prefix on `detail` (e.g. `"detail": "8009: The Shipper
  * Account is invalid. ..."`, `"status": "400"`). The code is therefore
- * taken from a leading `<digits>: ` on `detail`, falling back to
+ * taken from a leading `<digits>: ` on `detail` (ignoring leading
+ * whitespace, which DHL sometimes sends), falling back to
  * `status` when there is none (e.g. "Multiple problems found").
  *
  * @phpstan-type ResponseBody array<string, mixed>
@@ -80,7 +81,7 @@ final class DhlErrorMapper
     private function extractDhlErrorCode(array $body): ?string
     {
         $detail = $body['detail'] ?? null;
-        if (is_string($detail) && preg_match('/^(\d+):\s/', $detail, $matches) === 1) {
+        if (is_string($detail) && preg_match('/^(\d+):\s/', ltrim($detail), $matches) === 1) {
             return $matches[1];
         }
 

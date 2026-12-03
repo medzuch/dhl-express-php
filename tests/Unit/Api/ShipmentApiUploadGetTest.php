@@ -217,7 +217,11 @@ final class ShipmentApiUploadGetTest extends TestCase
         $body = $this->sentJsonBody($mockClient);
         self::assertIsArray($body['encryptedDocumentImages']);
         self::assertIsArray($body['encryptedDocumentImages'][0]);
-        self::assertSame($content, $body['encryptedDocumentImages'][0]['content']);
+        $sentContent = $body['encryptedDocumentImages'][0]['content'];
+        self::assertIsString($sentContent);
+        // Length and prefix only: a failing assertSame would diff 12 MB.
+        self::assertSame(12 * 1024 * 1024, strlen($sentContent));
+        self::assertStringStartsWith('AAAAAAAA', $sentContent);
     }
 
     public function testUploadInvoiceDataSendsPatchRequestToCorrectEndpoint(): void

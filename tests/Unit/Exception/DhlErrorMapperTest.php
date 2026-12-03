@@ -214,6 +214,29 @@ final class DhlErrorMapperTest extends TestCase
         self::assertSame('7172', $exception->dhlErrorCode);
     }
 
+    public function testFindsTheCodePrefixAfterLeadingWhitespace(): void
+    {
+        // The 3.4.0 spec's pickup 404 example has a leading space on `detail`.
+        $exception = (new DhlErrorMapper())->map(422, ['detail' => ' 7172: Upload PII document image is not allowed.', 'status' => '422']);
+
+        self::assertSame('7172', $exception->dhlErrorCode);
+    }
+
+    public function testTakesTheCodeFromTheDetailOfASpecStyle500Body(): void
+    {
+        // 3.4.0 spec 500 examples carry `code` instead of `status`, with the DHL code on `detail`.
+        $exception = (new DhlErrorMapper())->map(500, [
+            'instance' => '/expressapi/rates',
+            'detail' => '999: Process failure occurred. Process ID associated for that transaction (1234567890)',
+            'title' => 'Internal Server Error',
+            'message' => 'Internal Server Error',
+            'code' => '500',
+        ]);
+
+        self::assertInstanceOf(DhlServerException::class, $exception);
+        self::assertSame('999', $exception->dhlErrorCode);
+    }
+
     /**
      * @return iterable<string, array{string}>
      */

@@ -36,7 +36,11 @@ use PHPUnit\Framework\Attributes\RequiresPhpExtension;
  *   `DHL_PII_PRODUCT_CODE`: an existing sandbox shipment to upload to.
  *
  * The encryption happens here, in the test: the library itself only
- * carries the ciphertext.
+ * carries the ciphertext. The test assumes AES-256-CBC with OpenSSL's
+ * default PKCS#7 padding and a random 16-byte IV, base64-encoding the
+ * raw ciphertext. DHL's onboarding guide defines the scheme; if it
+ * differs, follow the guide here before reading a 7177 / 7178 as a
+ * library bug.
  */
 #[Group('integration')]
 #[RequiresEnvironmentVariable('DHL_API_KEY')]
@@ -52,11 +56,33 @@ use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 #[RequiresPhpExtension('openssl')]
 final class EncryptedDocumentImageIntegrationTest extends IntegrationTestCase
 {
-    /** Smallest well-formed PDF; DHL validates the decrypted bytes against `imageFormat`. */
-    private const SAMPLE_PDF = "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
-        . "2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
-        . "3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]>>endobj\n"
-        . "trailer<</Root 1 0 R>>\n%%EOF";
+    /**
+     * Smallest well-formed one-page PDF, with a correct `xref` table and
+     * `startxref` (checked with `pdfinfo`). DHL validates the decrypted
+     * bytes against `imageFormat` (7179 / 7181), so the sample must pass a
+     * strict parser for a failure to point at the request, not the fixture.
+     */
+    private const SAMPLE_PDF = "%PDF-1.4\n"
+        . "1 0 obj\n"
+        . "<</Type/Catalog/Pages 2 0 R>>\n"
+        . "endobj\n"
+        . "2 0 obj\n"
+        . "<</Type/Pages/Kids[3 0 R]/Count 1>>\n"
+        . "endobj\n"
+        . "3 0 obj\n"
+        . "<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]>>\n"
+        . "endobj\n"
+        . "xref\n"
+        . "0 4\n"
+        . "0000000000 65535 f \n"
+        . "0000000009 00000 n \n"
+        . "0000000054 00000 n \n"
+        . "0000000105 00000 n \n"
+        . "trailer\n"
+        . "<</Size 4/Root 1 0 R>>\n"
+        . "startxref\n"
+        . "170\n"
+        . "%%EOF\n";
 
     public function testUploadsOneEncryptedImageToAnExistingShipment(): void
     {

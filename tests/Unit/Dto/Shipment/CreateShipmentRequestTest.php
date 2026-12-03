@@ -59,6 +59,27 @@ final class CreateShipmentRequestTest extends TestCase
         );
     }
 
+    public function testAcceptsTenEncryptedImages(): void
+    {
+        $request = $this->makeRequest(
+            encryptedDocumentImages: array_fill(0, 10, $this->makeEncryptedImage()),
+            encryption: new DocumentEncryption(symmetricKey: 'c3ltbWV0cmlj', keyId: 'key-1'),
+        );
+
+        self::assertCount(10, $request->encryptedDocumentImages);
+    }
+
+    public function testRejectsElevenEncryptedImages(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('encryptedDocumentImages allows at most 10 images');
+
+        $this->makeRequest(
+            encryptedDocumentImages: array_fill(0, 11, $this->makeEncryptedImage()),
+            encryption: new DocumentEncryption(symmetricKey: 'c3ltbWV0cmlj', keyId: 'key-1'),
+        );
+    }
+
     public function testRejectsEncryptedImagesWithoutEncryption(): void
     {
         $this->expectException(InvalidArgumentException::class);

@@ -89,3 +89,11 @@ The library SHALL NOT include encrypted image content, initialization vectors or
 #### Scenario: Validation error message
 - **WHEN** construction of an encrypted image fails validation
 - **THEN** the exception message names the invalid field but contains no content, IV or key value
+
+#### Scenario: Debug request logging
+- **WHEN** a caller who configured a debug logger sends a request with encrypted images
+- **THEN** the logged request body shows the content, IVs and symmetric key as redacted, and the request sent to DHL is unchanged
+
+#### Scenario: Whitespace around a secret
+- **WHEN** a caller passes a symmetric key, key ID, content or IV with a trailing newline
+- **THEN** construction fails with an invalid-argument error naming the field, without echoing the value
