@@ -75,6 +75,9 @@
         "check": "Run tests, full static analysis, and code style check"
     },
     "config": {
+        "platform": {
+            "php": "8.3.0"
+        },
         "allow-plugins": {
             "php-http/discovery": true
         }
