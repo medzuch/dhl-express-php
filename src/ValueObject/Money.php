@@ -22,7 +22,14 @@ final readonly class Money
         public CurrencyCode $currency,
     ) {
         if (!is_finite($amount)) {
-            throw new InvalidArgumentException("Money amount must be a finite number; got {$amount}.");
+            // Named explicitly: PHP 8.5+ warns when NAN is coerced to a string.
+            $name = match (true) {
+                is_nan($amount) => 'NAN',
+                $amount > 0 => 'INF',
+                default => '-INF',
+            };
+
+            throw new InvalidArgumentException("Money amount must be a finite number; got {$name}.");
         }
     }
 
