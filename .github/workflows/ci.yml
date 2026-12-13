@@ -8,13 +8,20 @@ on:
 
 jobs:
   check:
-    name: PHP ${{ matrix.php }}
+    name: PHP ${{ matrix.php }}${{ matrix.dependencies == 'lowest' && ' (lowest deps)' || '' }}
     runs-on: ubuntu-latest
 
     strategy:
       fail-fast: false
       matrix:
-        php: ['8.3', '8.4']
+        php: ['8.3', '8.4', '8.5', '8.6']
+        dependencies: ['locked']
+        include:
+          # The supported floor, with the lowest versions composer.json allows.
+          # Unit suite only: --prefer-lowest also downgrades PHPStan, whose
+          # findings then differ from the locked analyser's.
+          - php: '8.3'
+            dependencies: 'lowest'
 
     steps:
       - uses: actions/checkout@v4
@@ -26,19 +33,30 @@ jobs:
           extensions: json
           coverage: none
 
-      - name: Install dependencies
+      - name: Install dependencies (locked)
+        if: matrix.dependencies == 'locked'
         run: composer install --prefer-dist --no-progress --no-interaction
+
+      - name: Install dependencies (lowest)
+        if: matrix.dependencies == 'lowest'
+        run: composer update --prefer-lowest --prefer-stable --prefer-dist --no-progress --no-interaction
 
       - name: PHPUnit (Unit suite)
         run: ./vendor/bin/phpunit --testsuite Unit --exclude-group integration --no-coverage
 
       - name: PHPStan (src)
+        if: matrix.dependencies == 'locked'
         run: ./vendor/bin/phpstan analyse --configuration phpstan.neon --memory-limit=512M --no-progress
 
       - name: PHPStan (tests)
+        if: matrix.dependencies == 'locked'
         run: ./vendor/bin/phpstan analyse --configuration phpstan-tests.neon --memory-limit=512M --no-progress
 
+      # Remove the 8.6 exclusion once php-cs-fixer supports PHP 8.6; until then
+      # it refuses to run there. Style doesn't vary by PHP version, so 8.3-8.5
+      # cover it.
       - name: PHP CS Fixer (dry-run)
+        if: matrix.dependencies == 'locked' && matrix.php != '8.6'
         run: ./vendor/bin/php-cs-fixer fix --dry-run --diff
 
   openspec:

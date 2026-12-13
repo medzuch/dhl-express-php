@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "2eca55d6dd2d732827fd5506fefc5bea",
+    "content-hash": "4b698e656ce0c1b9d085361bcc588918",
     "packages": [
         {
             "name": "php-http/discovery",
@@ -1929,7 +1929,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-04-29T13:31:09+00:00"
+            "time": "2026-04-29T13:31:09+00:00",
+            "published-time": "2026-04-29T13:31:23+00:00"
         },
         {
             "name": "phpstan/phpstan-phpunit",
@@ -5586,5 +5587,8 @@
         "php": "^8.3"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.9.0"
+    "platform-overrides": {
+        "php": "8.3.0"
+    },
+    "plugin-api-version": "2.11.0"
 }

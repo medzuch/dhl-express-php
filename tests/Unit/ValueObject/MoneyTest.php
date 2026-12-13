@@ -7,6 +7,7 @@ namespace Medzuch\DhlExpress\Tests\Unit\ValueObject;
 use InvalidArgumentException;
 use Medzuch\DhlExpress\ValueObject\CurrencyCode;
 use Medzuch\DhlExpress\ValueObject\Money;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class MoneyTest extends TestCase
@@ -40,18 +41,26 @@ final class MoneyTest extends TestCase
         self::assertFalse($a->equals($d));
     }
 
-    public function testRejectsNonFiniteAmount(): void
+    /**
+     * PHP 8.5+ warns when NAN is coerced to a string, and the suite fails
+     * on warnings, so these cases also prove the message is built without
+     * that coercion. The text is the same on every supported version.
+     *
+     * @return iterable<string, array{float, string}>
+     */
+    public static function nonFiniteAmounts(): iterable
     {
-        $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('finite');
-
-        new Money(\INF, new CurrencyCode('USD'));
+        yield 'NAN' => [\NAN, 'Money amount must be a finite number; got NAN.'];
+        yield 'INF' => [\INF, 'Money amount must be a finite number; got INF.'];
+        yield '-INF' => [-\INF, 'Money amount must be a finite number; got -INF.'];
     }
 
-    public function testRejectsNan(): void
+    #[DataProvider('nonFiniteAmounts')]
+    public function testRejectsNonFiniteAmountWithoutWarning(float $amount, string $expectedMessage): void
     {
         $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($expectedMessage);
 
-        new Money(\NAN, new CurrencyCode('USD'));
+        new Money($amount, new CurrencyCode('USD'));
     }
 }

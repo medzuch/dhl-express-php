@@ -1,6 +1,6 @@
 # DHL Express PHP Library — Claude Instructions
 
-A standalone, framework-agnostic PHP 8.3 library wrapping the DHL Express MyDHL API 3.4.0.
+A standalone, framework-agnostic PHP library (minimum 8.3, tested up to 8.6) wrapping the DHL Express MyDHL API 3.4.0.
 
 - **Package:** `medzuch/dhl-express-php`
 - **Namespace:** `Medzuch\DhlExpress`
@@ -23,7 +23,9 @@ ALWAYS cross-reference the current files when generating enums, DTOs, or error m
 ## Hard rules — apply to every change
 
 ### Code style
-- PHP 8.3 with `declare(strict_types=1);` at the top of every file
+- PHP 8.3 syntax and standard functions only, with `declare(strict_types=1);` at the top of every file. Don't use 8.4+ features (property hooks, asymmetric visibility, the pipe operator, `array_find()`, etc.) until the minimum is raised.
+    - The dev image runs PHP 8.5 and CI tests 8.3–8.6, so a newer PHP doesn't stop you using newer features by accident. PHPStan's `phpVersion: 80300` catches newer **syntax** locally and in CI. Newer **functions** like `array_find()` are caught only by the PHP 8.3 CI jobs, not by a local `make analyse`.
+    - `composer.json`'s `config.platform.php: 8.3.0` keeps `composer update` in the newer container from locking packages that need PHP 8.4+.
 - PSR-12 enforced via `php-cs-fixer` (config: `.php-cs-fixer.php`)
 - PHPStan **level max** clean — no `mixed` unless truly unavoidable
 - All public methods have full type declarations and docblocks

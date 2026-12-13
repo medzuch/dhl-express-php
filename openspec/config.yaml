@@ -4,9 +4,13 @@ schema: spec-driven
 # does not read CLAUDE.md, so the rules an agent cannot infer from the
 # code are repeated here. Keep this in sync with CLAUDE.md.
 context: |
-  Framework-agnostic PHP 8.3 library wrapping the DHL Express MyDHL API 3.4.0
+  Framework-agnostic PHP library wrapping the DHL Express MyDHL API 3.4.0
   (package medzuch/dhl-express-php, namespace Medzuch\DhlExpress). No framework
   dependencies; HTTP only through PSR-18/PSR-17 interfaces.
+
+  PHP: minimum 8.3, tested on 8.3-8.6; the dev image runs 8.5. Use only 8.3
+  syntax and standard functions. PHPStan (phpVersion 80300) catches newer
+  syntax; only the PHP 8.3 CI jobs catch newer functions such as array_find().
 
   DHL sources live in specs/dhl/, in precedence order:
   1. ExpressReferenceData_2026-10-25.xlsx: authoritative for code lists.
