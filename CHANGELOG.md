@@ -7,7 +7,7 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ---
 
-## [Unreleased]
+## [0.5.1] — 2026-12-13
 
 ### Changed
 
@@ -16,6 +16,8 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 ### Fixed
 
 - `Money` no longer emits "unexpected NAN value was coerced to string" on PHP 8.5+ when it rejects a NaN amount. The `InvalidArgumentException` and its message (`got NAN`, `got INF`, `got -INF`) are unchanged.
+
+---
 
 ## [0.5.0] — 2026-12-03
 
@@ -366,7 +368,7 @@ Initial release of `medzuch/dhl-express-php`.
   - `plannedPickupDateAndTime` must be in the future and at most 10 days ahead
   - `closeTime` must be strictly after the pickup time when both are provided
 
-[Unreleased]: https://github.com/medzuch/dhl-express-php/compare/v0.5.0...HEAD
+[0.5.1]: https://github.com/medzuch/dhl-express-php/releases/tag/v0.5.1
 [0.5.0]: https://github.com/medzuch/dhl-express-php/releases/tag/v0.5.0
 [0.4.0]: https://github.com/medzuch/dhl-express-php/releases/tag/v0.4.0
 [0.3.2]: https://github.com/medzuch/dhl-express-php/releases/tag/v0.3.2
