@@ -1,9 +1,9 @@
 # medzuch/dhl-express-php
 
-A clean, framework-agnostic PHP 8.3 library for the **DHL Express MyDHL API 3.4.0** (`x-version: 3.4.0`).
+A clean, framework-agnostic PHP 8.3+ library for the **DHL Express MyDHL API 3.4.0** (`x-version: 3.4.0`).
 
 [![CI](https://github.com/medzuch/dhl-express-php/actions/workflows/ci.yml/badge.svg)](https://github.com/medzuch/dhl-express-php/actions/workflows/ci.yml)
-[![PHP](https://img.shields.io/badge/php-8.3%2B-blue)](https://www.php.net/)
+[![PHP](https://img.shields.io/badge/php-8.3%2B%20%7C%20tested%20to%208.6-blue)](https://www.php.net/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 ---
@@ -29,7 +29,7 @@ A clean, framework-agnostic PHP 8.3 library for the **DHL Express MyDHL API 3.4.
 
 ## Requirements
 
-- PHP **8.3+**
+- PHP **8.3+** (tested on 8.3, 8.4, 8.5 and 8.6)
 - `ext-json`
 
 ## Installation
