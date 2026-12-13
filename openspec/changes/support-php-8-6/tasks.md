@@ -16,7 +16,7 @@ Branch: `chore/php-8.6-support`. It already holds uncommitted edits from before 
 ## 3. CI
 
 - [x] 3.1 Rewrite `.github/workflows/ci.yml` per D1: matrix `php: [8.3, 8.4, 8.5, 8.6]` × `dependencies: [locked]` plus `include` `{php: 8.3, dependencies: lowest}`. Locked jobs run `composer install`, PHPUnit, PHPStan on src and tests, and php-cs-fixer, with php-cs-fixer skipped on 8.6 (the `if:` comment names "php-cs-fixer supports PHP 8.6" as the condition for removing it). The lowest job runs `composer update --prefer-lowest --prefer-stable` and PHPUnit only. Verify with a YAML parse (`python3 -I -c 'import yaml,sys; yaml.safe_load(open(sys.argv[1]))' .github/workflows/ci.yml`) and, after pushing, with all five jobs green on the PR
-- [ ] 3.2 Set `.github/workflows/integration.yml` to PHP 8.6 (D6); verify with a YAML parse now, and with a `workflow_dispatch` run on the branch passing once the PR is up (`gh workflow run integration.yml --ref chore/php-8.6-support`)
+- [x] 3.2 Set `.github/workflows/integration.yml` to PHP 8.6 (D6); verify with a YAML parse, and with the integration suite passing on PHP 8.6. Verified locally in a `php:8.6-cli` container against the sandbox (23 tests, 1 PII test skipped, no warnings): the dispatched run on the branch was skipped because the repository has no `DHL_ACCOUNT_NUMBER` variable or DHL secrets
 
 ## 4. Docs and project instructions
 
@@ -34,4 +34,5 @@ Branch: `chore/php-8.6-support`. It already holds uncommitted edits from before 
 
 - Commit with Conventional Commits (`fix:` for `Money`, `chore:` or `ci:` for tooling, `docs:` for docs), open the PR, and confirm the five CI jobs plus the dispatched integration run pass.
 - After merge, archive the change (`/opsx:archive`), which creates `openspec/specs/php-runtime-support/spec.md`.
+- The nightly integration job skips until the repository has the `DHL_ACCOUNT_NUMBER` variable and the `DHL_API_KEY` / `DHL_API_SECRET` secrets. The repository owner adds them; it was re-enabled on 2026-12-13 after GitHub disabled it for inactivity.
 - Follow-up change once Xdebug 3.6.0 stable and a php-cs-fixer release that supports 8.6 are out: move the dev image to 8.6 and drop the 8.6 style-check skip (design, Open Questions).
